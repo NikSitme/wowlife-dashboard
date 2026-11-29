@@ -14,7 +14,8 @@
 })();
 </script>
 <link rel="stylesheet" href="./styles/dashboard-shell.css?v=20261119">
-<link rel="stylesheet" href="./styles/product-metrics.css?v=20261129-step">
+<link rel="stylesheet" href="./styles/product-metrics.css?v=payment-median-1">
+<link rel="stylesheet" href="./styles/payment-distribution.css?v=1">
 <link rel="stylesheet" href="./scripts/date-picker.css?v=month-grid-20261115">
 <link rel="stylesheet" href="./scripts/lead-activity.css?v=20261118">
 <script src="./scripts/date-picker.js?v=product-month-20261122" defer></script>
@@ -2689,7 +2690,7 @@ window.__salesActSetData = function(newData){
 <script src="scripts/sales-classifier.js?v=adesk-only-classification-20261118"></script>
 <script src="scripts/sales-analytics-model.js?v=product-20261122b"></script>
 <script src="scripts/revenue-dynamics.js?v=product-style-20261122"></script>
-<script src="scripts/product-metrics-model.js?v=20261129-lead-paying"></script>
+<script src="scripts/product-metrics-model.js?v=payment-median-1"></script>
 <script src="scripts/lead-metrics.js?v=20261125-available-leads"></script>
 <script src="scripts/lead-activity.js?v=20261118"></script>
 <script src="scripts/lead-activity-ui.js?v=20261118-labels"></script>
@@ -4037,7 +4038,7 @@ window.__salesActSetData = function(newData){
 </style>
   <section class="card pm-card" id="productMetrics" aria-labelledby="pmTitle">
     <h2 id="pmTitle">Маркетинг и продукт</h2>
-    <p class="pm-subtitle">Пользователи, лиды, покупки и выручка в динамике</p>
+    <p class="pm-subtitle">Пользователи, лиды, покупки и выручка в динамике · <a class="payment-jump" href="#paymentDistribution">Распределение оплат</a></p>
     <div class="pm-toolbar rd-period-grid">
       <label class="rd-field"><span class="rd-label">Период</span><select id="pmPreset" disabled><option value="12m">Последние 12 месяцев</option><option value="year">Текущий год</option><option value="last_month">Прошлый месяц</option><option value="all">Всё время</option><option value="custom">Свой диапазон</option></select></label>
       <label class="rd-field"><span class="rd-label">С</span><input id="pmFrom" type="date" disabled data-month-only="true" aria-label="Начало периода продуктовых метрик"></label>
@@ -4046,11 +4047,11 @@ window.__salesActSetData = function(newData){
     <p class="pm-help">Нажмите на месяц в таблице или на графике, чтобы раскрыть дни</p>
     <p class="pm-meta" id="pmMeta" aria-live="polite">Загружаю показатели…</p>
     <div class="pm-table-wrap"><table class="pm-table" aria-labelledby="pmTitle">
-      <colgroup id="pmTableColumns"><col class="pm-col-period"><col class="pm-col-count"><col class="pm-col-count"><col class="pm-col-rate"><col class="pm-col-count"><col class="pm-col-rate"><col class="pm-col-rate"><col class="pm-col-count"><col class="pm-col-price"><col class="pm-col-revenue"></colgroup>
+      <colgroup id="pmTableColumns"><col class="pm-col-period"><col class="pm-col-count"><col class="pm-col-count"><col class="pm-col-rate"><col class="pm-col-count"><col class="pm-col-rate"><col class="pm-col-rate"><col class="pm-col-count"><col class="pm-col-price"><col class="pm-col-price"><col class="pm-col-revenue"></colgroup>
       <thead id="pmTableHead"><tr class="pm-column-groups">
-        <th class="pm-period" scope="col" rowspan="2">Месяц</th><th scope="colgroup" colspan="3">Трафик и лиды</th><th scope="colgroup" colspan="4">Покупки</th><th scope="colgroup" colspan="2">Деньги</th>
+        <th class="pm-period" scope="col" rowspan="2">Месяц</th><th scope="colgroup" colspan="3">Трафик и лиды</th><th scope="colgroup" colspan="4">Покупки</th><th scope="colgroup" colspan="3">Деньги</th>
       </tr><tr class="pm-column-labels">
-        <th class="pm-group-start" scope="col" data-metric="users">Пользователи<small>Метрика</small></th><th scope="col" data-metric="leads">Лиды<small>CRM + корзины</small></th><th scope="col" data-metric="leadConversion">В лида<small>% аудитории</small></th><th class="pm-group-start" scope="col" data-metric="buyers">Платящие<small>Покупатели</small></th><th scope="col" data-metric="payingConversion">В платящего<small>% аудитории</small></th><th scope="col" data-metric="leadToPayingConversion">Из лида<small>В платящего, %</small></th><th scope="col" data-metric="payments">Заказы<small>Оплаченные</small></th><th class="pm-group-start" scope="col" data-metric="avgPrice">Средний чек<small>CRM, ₽ / заказ</small></th><th scope="col" data-metric="revenue">Выручка<small>Адеск · сайт, ₽</small></th>
+        <th class="pm-group-start" scope="col" data-metric="users">Пользователи<small>Метрика</small></th><th scope="col" data-metric="leads">Лиды<small>CRM + корзины</small></th><th scope="col" data-metric="leadConversion">В лида<small>% аудитории</small></th><th class="pm-group-start" scope="col" data-metric="buyers">Платящие<small>Покупатели</small></th><th scope="col" data-metric="payingConversion">В платящего<small>% аудитории</small></th><th scope="col" data-metric="leadToPayingConversion">Из лида<small>В платящего, %</small></th><th scope="col" data-metric="payments">Заказы<small>Оплаченные</small></th><th class="pm-group-start" scope="col" data-metric="avgPrice">Средний чек<small>CRM, ₽ / заказ</small></th><th scope="col" data-metric="medianPrice">Медианный чек<small>CRM, ₽ / заказ</small></th><th scope="col" data-metric="revenue">Выручка<small>Адеск · сайт, ₽</small></th>
       </tr></thead><tbody id="pmTableBody"></tbody></table></div>
     <p class="pm-status" id="pmRevenueStatus" aria-live="polite"></p>
     <p class="pm-status" id="pmCoverage" hidden></p>
@@ -4061,8 +4062,49 @@ window.__salesActSetData = function(newData){
     <div class="pm-chart-controls"><p id="pmScaleNote"></p><div class="pm-chart-settings"><label><span>Шаг</span><select id="pmStep" aria-label="Шаг графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></label><label><span>Масштаб</span><select id="pmMode" aria-label="Масштаб графика"><option value="values">Значения</option><option value="index">Динамика · начало = 100</option></select></label></div></div>
     <div class="pm-status"><span id="pmChartStatus" hidden></span><button type="button" id="pmChartRetry" hidden>Повторить загрузку</button></div>
     <div class="pm-chart" id="pmChart"></div>
+    <section id="paymentDistribution" class="payment-distribution" aria-labelledby="paymentDistributionTitle">
+      <h3 id="paymentDistributionTitle">Распределение оплат по сумме</h3>
+      <p class="payment-note">Оплаченные заказы CRM · сайт и прямые продажи · сумма заказа после скидок · по дате оплаты · без B2B и маркетплейсов</p>
+      <div class="payment-filters">
+        <label class="rd-field"><span class="rd-label">Период</span><select id="paymentPreset" disabled>
+          <option value="12m">Последние 12 месяцев</option><option value="year">Текущий год</option>
+          <option value="last_month">Прошлый месяц</option><option value="7d">Последние 7 дней</option>
+          <option value="day">Последний день с данными</option><option value="all">Вся история</option><option value="custom">Свой диапазон</option>
+        </select></label>
+        <label class="rd-field"><span class="rd-label">С</span><input id="paymentFrom" type="date" aria-label="Начало периода оплат" disabled></label>
+        <label class="rd-field"><span class="rd-label">По</span><input id="paymentTo" type="date" aria-label="Конец периода оплат" disabled></label>
+        <label class="rd-field"><span class="rd-label">Шаг</span><select id="paymentStep" aria-label="Шаг распределения оплат" disabled>
+          <option value="year">По годам</option><option value="month" selected>По месяцам</option>
+          <option value="week">По неделям</option><option value="day">По дням</option>
+        </select></label>
+      </div>
+      <p id="paymentStatus" class="payment-note" role="status">Загружаю распределение оплат…</p>
+      <div id="paymentContent" hidden>
+        <div class="payment-key">
+          <ul id="paymentLegend" class="payment-legend" aria-label="Диапазоны суммы заказа"></ul>
+          <div class="payment-modes" role="group" aria-label="Единицы графика">
+            <button type="button" data-payment-mode="share" aria-pressed="true">Доля, %</button>
+            <button type="button" data-payment-mode="count" aria-pressed="false">Количество</button>
+          </div>
+        </div>
+        <div class="payment-layout">
+          <div class="payment-plot" tabindex="0" role="region" aria-label="График распределения оплат">
+            <div class="payment-axis payment-grid" aria-hidden="true"><span>Период</span><span id="paymentTicks"></span><span>Заказы</span></div>
+            <div id="paymentRows"></div>
+          </div>
+          <div id="paymentDetails" class="payment-details" role="region" aria-label="Детализация оплат">
+            <div class="payment-detail-head"><h4 id="paymentDetailTitle">Весь диапазон</h4><button type="button" id="paymentReset" hidden>К общему итогу</button></div>
+            <p id="paymentInsight" class="payment-insight" aria-live="polite"></p>
+            <table class="payment-table" aria-labelledby="paymentDetailTitle">
+              <thead><tr><th scope="col">Чек, ₽</th><th scope="col">Кол-во</th><th scope="col">Доля</th><th scope="col">Сумма, ₽</th></tr></thead>
+              <tbody id="paymentDetailsBody"></tbody><tfoot id="paymentDetailsTotal"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
     <details class="pm-definitions"><summary>Как считаются показатели</summary>
-      <p>Пользователи — уникальные посетители всего сайта за каждый месяц, без суммирования дней. Платящие пользователи — уникальные ID контактов с оплаченной покупкой за месяц. Payments — уникальные успешные заказы с сертификатами и положительной суммой. Выручка — поступления сайта из Адеска. Средний чек — сумма оплаченных заказов CRM после скидок / число этих заказов. Маркетплейсы и B2B исключены.</p>
+      <p>Пользователи — уникальные посетители всего сайта за каждый месяц, без суммирования дней. Платящие пользователи — уникальные ID контактов с оплаченной покупкой за месяц. Payments — уникальные успешные заказы с сертификатами и положительной суммой. Выручка — поступления сайта из Адеска. Средний чек — сумма оплаченных заказов CRM после скидок / число этих заказов. Медианный чек — центральное значение в ряду сумм заказов за период. При чётном числе заказов берётся среднее двух центральных. Маркетплейсы и B2B исключены.</p>
       <p>Лиды = уникальные ID лидов CRM после исключения стадий «Активации(Завершенные)», «Спам», «Дубль», «Партнеры» + уникальные ID всех корзин из воронки заказов. Считаем по дате создания в Москве; корзины учитываются независимо от оплаты и текущей стадии. Это сумма двух типов обращений, а не уникальные люди; одинаковый номер лида и заказа не объединяется. Разбивка CRM / корзины видна при наведении на число. Месячные и дневные значения считаются за те же даты, что и заказы; за пределами снимка — прочерк. Снимок из CSV обновляется отдельным импортом.</p>
       <p>Конверсия в лида = лиды / пользователи сайта. Конверсия в платящего = все платящие пользователи / пользователи сайта. Обе показаны в процентах за даты соответствующей строки и доступны на графике. Лиды включают обращения CRM из всех источников и корзины, поэтому их отношение к трафику — агрегатный показатель, а не доля уникальных посетителей, оставивших заявку; один человек может создать несколько обращений. Без пользователей или при нулевом трафике конверсии не вычисляются.</p>
       <p>Из лида в платящего = все платящие пользователи / лиды × 100% за даты строки. Это отношение двух колонок за один период, а не конверсия когорты лидов с подтверждённой связью с оплатой. Лиды и корзины не уникальны по человеку; прямые покупки и оплаты по более ранним обращениям также входят в платящих. Без лидов, при нулевом числе лидов или неполном покрытии периода — прочерк. Показатель не зависит от доступности трафика Метрики.</p>
@@ -4098,6 +4140,7 @@ window.__salesActSetData = function(newData){
     </div>
   </div>
 
+  <div id="mkDeferredReports" hidden>
   <div class="card" style="margin-top:16px">
     <h2>Трафик и конверсия</h2>
     <p class="cap" id="mkTrafficCap">Визиты по дням (Метрика) и сертификаты сайта по дням (CRM)</p>
@@ -4129,6 +4172,7 @@ window.__salesActSetData = function(newData){
     <h2>Контент-завод</h2>
     <p class="cap">Просмотры, переходы и ролики креаторов за месяц · данные бота статистики</p>
     <table class="mk-table"><tbody id="mkContent"></tbody></table>
+  </div>
   </div>
 
   </div>
@@ -4983,7 +5027,8 @@ window.__salesActSetData = function(newData){
 </div>
 
 <script src="scripts/metrika-users.js?v=20261118"></script>
-<script src="scripts/product-metrics-ui.js?v=20261129-lead-paying"></script>
+<script src="scripts/payment-distribution-ui.js?v=1"></script>
+<script src="scripts/product-metrics-ui.js?v=payment-median-1"></script>
 <script src="scripts/opiu-payroll.js?v=channels-20261129"></script>
 <script src="scripts/fot-revenue-chart.js?v=20261129-hover"></script>
 <script>
@@ -7361,7 +7406,10 @@ window.__salesActSetData = function(newData){
   function render(){
     if (!MK) return;
     if (!state.month) state.month = defaultMonth();
-    renderHead(); renderKpis(); renderExpenses(); renderChannels(); renderTraffic(); renderBuyers(); renderCohorts(); renderContent();
+    renderHead(); renderKpis(); renderExpenses(); renderChannels();
+    if (!root.querySelector("#mkDeferredReports").hidden) {
+      renderTraffic(); renderBuyers(); renderCohorts(); renderContent();
+    }
   }
   root.querySelector("#mkMonth").addEventListener("change", function(e){ state.month = e.target.value; render(); });
   root.querySelector("#mkPrev").addEventListener("click", function(){ var p = addMonths(state.month, -1); if (MK && p >= MK.range[0]){ state.month = p; render(); } });
@@ -8405,6 +8453,14 @@ window.__salesActSetData = function(newData){
         results.marketing = "Маркетинг и продукт: " + mkData.certificates + " сертификатов сайта, " + mkData.contacts + " клиентов, по " + mkData.lastDate;
       } catch (e) { errors.push(e.message); }
     }
+    if (!results.marketing && fetches.nikitaMarketing && window.__productMetricsSetData) {
+      try {
+        var product = window.ProductMetrics.fromRows(fetches.nikitaMarketing,
+          window.SalesAnalytics.shift(window.SalesAnalytics.today(),-1));
+        window.__productMetricsSetData(product);
+      } catch (e) { errors.push(e.message); }
+    }
+    if (window.PaymentDistributionUI) window.PaymentDistributionUI.finishRefresh();
 
       }),
       readyGroup('wowsales',['adeskCatalog', 'adeskTransactions', 'adeskMarketplaces', 'adeskMarketplaces2025', 'nikitaActivation', 'nikitaMarketing'],function(){

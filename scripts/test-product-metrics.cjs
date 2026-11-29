@@ -5,7 +5,7 @@ const row=(id,contact,date,amount,src='Web-site',desc='Подарок x2 — 100
 const raw=[h,row('1','a','2025-12-01',2000),row('2','a','2026-01-01',3000),row('3','a','2026-01-02',4000),row('4','b','2026-01-03',5000),row('5','b','2026-02-01',6000),row('6','c','2026-02-01',0),row('7','d','2026-02-01',100,'Web-site','Доплата x1 — 100 руб.'),row('8','e','2026-02-01',300,'Ozon'),row('9','f','2026-03-01',500)];
 raw.push(raw[2],row('bad','z','2026-02-30',100));
 const d=model.fromRows(raw,'2026-02-28','2026-03-01T00:00:00Z');
-assert.equal(d.months['2026-01'].buyers,2);assert.equal(d.months['2026-01'].newBuyers,1);assert.equal(d.months['2026-01'].payments,3);assert.equal(d.months['2026-01'].revenue,12000);assert.equal(d.months['2026-01'].avgPrice,4000);
+assert.equal(d.months['2026-01'].buyers,2);assert.equal(d.months['2026-01'].newBuyers,1);assert.equal(d.months['2026-01'].payments,3);assert.equal(d.months['2026-01'].revenue,12000);assert.equal(d.months['2026-01'].avgPrice,4000);assert.equal(d.months['2026-01'].medianPrice,4000);
 assert.equal(d.months['2026-02'].buyers,1);assert.equal(d.months['2026-02'].newBuyers,0);assert.equal(d.months['2026-02'].payments,1);assert(!d.months['2026-03']);
 assert.equal(d.sourceEnd,'2026-02-01');
 const report={version:1,metric:'ym:s:users',step:'month',points:[{from:'2026-01-01',to:'2026-01-31',users:100},{from:'2026-02-01',to:'2026-02-01',users:20}]};

@@ -7,8 +7,8 @@ const d=model.fromRows(raw,'2026-01-04','2026-01-05T00:00:00Z');
 assert.equal(d.version,4);assert.equal(Object.keys(d.days).length,4);assert(!d.days['2026-01-05']);
 const report={version:1,metric:'ym:s:users',step:'day',points:[{from:'2026-01-01',to:'2026-01-01',users:10},{from:'2026-01-02',to:'2026-01-02',users:20},{from:'2026-01-03',to:'2026-01-03',users:30}]};
 const days=model.dailySeries(d,'2026-01',report);
-assert.equal(days[0].buyers,1);assert.equal(days[0].payments,2);assert.equal(days[0].newBuyers,1);assert.equal(days[0].avgPrice,150);assert.equal(days[0].c1,.1);
-assert.equal(days[1].payments,0);assert.equal(days[1].avgPrice,null);assert.equal(days[1].c1,0);
+assert.equal(days[0].buyers,1);assert.equal(days[0].payments,2);assert.equal(days[0].newBuyers,1);assert.equal(days[0].avgPrice,150);assert.equal(days[0].medianPrice,150);assert.equal(days[0].c1,.1);
+assert.equal(days[1].payments,0);assert.equal(days[1].avgPrice,null);assert.equal(days[1].medianPrice,null);assert.equal(days[1].c1,0);
 assert.equal(days[2].buyers,3);assert.equal(days[2].newBuyers,2);assert.equal(days[2].c1,2/30);
 assert.equal(days[3].users,null);assert.equal(days[3].c1,null);assert.equal(d.months['2026-01'].buyers,4);
 assert.equal(days.reduce((n,r)=>n+r.buyers,0),5,'daily unique buyers cannot be summed as monthly unique buyers');
@@ -19,7 +19,7 @@ assert.deepEqual(model.dailySeries({...d,days:undefined,version:3},'2026-01',rep
 assert.deepEqual(model.dailySeries(d,'2026-02',report),[]);
 let dayChecks=0,monthChecks=0;
 const file=process.argv[2];if(file){
- const rows=parseCsv(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')),real=model.fromRows(rows,'2026-11-21'),groups=sales.crm(rows),old=JSON.parse(fs.readFileSync('data/product-metrics.json','utf8'));
+ const rows=parseCsv(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')),old=JSON.parse(fs.readFileSync('data/product-metrics.json','utf8')),real=model.fromRows(rows,old.through),groups=sales.crm(rows);
  assert.deepEqual(real.months,old.months,'all existing monthly values must remain identical on the same snapshot');
  for(const ym of Object.keys(real.months)){
   const dd=model.dailySeries(real,ym),m=real.months[ym];assert.equal(dd.reduce((n,r)=>n+r.payments,0),m.payments);assert.equal(dd.reduce((n,r)=>n+Math.round(r.revenue*100),0),Math.round(m.revenue*100));assert.equal(dd.reduce((n,r)=>n+r.newBuyers,0),m.newBuyers);monthChecks++;

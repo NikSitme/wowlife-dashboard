@@ -3,6 +3,51 @@
   function end(ym){return new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7),0)).toISOString().slice(0,10);}
   function add(ym,n){return new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7)-1+n,1)).toISOString().slice(0,7);}
   function weekStart(date){return sales.shift(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7));}
+  // Fixed lower bounds in rubles. Orders at a boundary belong to the higher band.
+  var paymentLimits=[2000,4000,6000,8000,10000,20000];
+  var paymentBandVersion=1;
+  function emptyPaymentBands(){
+    return Array.from({length:paymentLimits.length+1},function(){return [0,0];});
+  }
+  function paymentBand(cents){
+    var index=paymentLimits.findIndex(function(limit){return cents<limit*100;});
+    return index<0?paymentLimits.length:index;
+  }
+  function paymentSummary(data,from,to){
+    if(!paymentBandsAvailable(data)||!sales.isoDate(from)||!sales.isoDate(to)||
+       from>to||from<data.sourceStart||to>data.sourceEnd)return null;
+    var bands=emptyPaymentBands(),payments=0,cents=0;
+    for(var date=from;date<=to;date=sales.shift(date,1)){
+      var daily=data.paymentDistribution.days[date];
+      if(!daily)continue; // Covered days with no paid orders are omitted.
+      daily.forEach(function(band,i){
+        bands[i][0]+=band[0];
+        bands[i][1]+=band[1];
+        payments+=band[0];
+        cents+=band[1];
+      });
+    }
+    return {from:from,to:to,bands:bands,payments:payments,cents:cents};
+  }
+  function paymentBandsAvailable(data){
+    return valid(data)&&data.paymentDistribution&&
+      data.paymentDistribution.version===paymentBandVersion&&!!data.paymentDistribution.days;
+  }
+  function paymentSeries(data,from,to,step){
+    if(!paymentBandsAvailable(data)||!sales.isoDate(from)||!sales.isoDate(to)||from>to||
+       !['day','week','month','year'].includes(step))return [];
+    from=from<data.sourceStart?data.sourceStart:from;
+    to=to>data.sourceEnd?data.sourceEnd:to;
+    return from>to?[]:timelineModel.buckets(from,to,step).map(function(period){
+      return paymentSummary(data,period.from,period.to);
+    });
+  }
+  function medianPrice(amounts){
+    if(!amounts||!amounts.length)return null;
+    amounts.sort(function(a,b){return a-b;});
+    var middle=(amounts.length-1)/2;
+    return (amounts[Math.floor(middle)]+amounts[Math.ceil(middle)])/200;
+  }
   function websiteHistory(rows,through){
     var h=rows[0]||[],ci=h.indexOf('id контакта'),di=h.indexOf('id сделки'),si=h.indexOf('стадия'),ti=h.indexOf('дата оплаты');
     if(ci<0)throw Error('Product metrics: missing contact column');
@@ -20,22 +65,28 @@
     if(!sales.isoDate(through))throw Error('Product metrics: invalid cutoff');
     var all=websiteHistory(rows,through);
     if(!all.length)throw Error('Product metrics: no website history');
-    var first=new Map(),groups={},daily={};
-    all.filter(sales.isPaidOrder).forEach(function(r){var contact=r.contact,ym=r.date.slice(0,7);if(contact&&!first.has(contact))first.set(contact,r.date);
+    var first=new Map(),groups={},daily={},paymentDays={};
+    var paid=all.filter(sales.isPaidOrder);
+    paid.forEach(function(r){var contact=r.contact,ym=r.date.slice(0,7);if(contact&&!first.has(contact))first.set(contact,r.date);
+      var cents=Math.round(r.revenue*100);
+      var distribution=paymentDays[r.date]||(paymentDays[r.date]=emptyPaymentBands());
+      var band=distribution[paymentBand(cents)];
+      band[0]++;
+      band[1]+=cents;
       var g=groups[ym]||(groups[ym]={payments:0,cents:0,contacts:new Set(),newContacts:new Set(),missingContacts:0});
-      g.payments++;g.cents+=Math.round(r.revenue*100);if(contact){g.contacts.add(contact);if(first.get(contact).slice(0,7)===ym)g.newContacts.add(contact);}else g.missingContacts++;
+      g.payments++;g.cents+=cents;(g.orderAmounts||(g.orderAmounts=[])).push(cents);if(contact){g.contacts.add(contact);if(first.get(contact).slice(0,7)===ym)g.newContacts.add(contact);}else g.missingContacts++;
       var day=daily[r.date]||(daily[r.date]={payments:0,cents:0,contacts:new Set(),newContacts:new Set(),missingContacts:0});
-      day.payments++;day.cents+=Math.round(r.revenue*100);if(contact){day.contacts.add(contact);if(first.get(contact)===r.date)day.newContacts.add(contact);}else day.missingContacts++;
+      day.payments++;day.cents+=cents;(day.orderAmounts||(day.orderAmounts=[])).push(cents);if(contact){day.contacts.add(contact);if(first.get(contact)===r.date)day.newContacts.add(contact);}else day.missingContacts++;
     });
     var sourceStart=all[0].date,sourceEnd=all[all.length-1].date,months={};
     for(var ym=sourceStart.slice(0,7);ym<=sourceEnd.slice(0,7);ym=add(ym,1)){
       var g=groups[ym]||{payments:0,cents:0,contacts:new Set(),newContacts:new Set(),missingContacts:0},revenue=g.cents/100;
-      months[ym]={from:ym===sourceStart.slice(0,7)?sourceStart:ym+'-01',to:ym===sourceEnd.slice(0,7)?sourceEnd:end(ym),buyers:g.contacts.size+g.missingContacts,knownBuyers:g.contacts.size,newBuyers:g.newContacts.size+g.missingContacts,knownNewBuyers:g.newContacts.size,missingContacts:g.missingContacts,payments:g.payments,revenue:revenue,avgPrice:g.payments?revenue/g.payments:null};
+      months[ym]={from:ym===sourceStart.slice(0,7)?sourceStart:ym+'-01',to:ym===sourceEnd.slice(0,7)?sourceEnd:end(ym),buyers:g.contacts.size+g.missingContacts,knownBuyers:g.contacts.size,newBuyers:g.newContacts.size+g.missingContacts,knownNewBuyers:g.newContacts.size,missingContacts:g.missingContacts,payments:g.payments,revenue:revenue,avgPrice:g.payments?revenue/g.payments:null,medianPrice:medianPrice(g.orderAmounts)};
     }
     var days={};
     for(var date=sourceStart;date<=sourceEnd;date=sales.shift(date,1)){
       var g=daily[date]||{payments:0,cents:0,contacts:new Set(),newContacts:new Set(),missingContacts:0},revenue=g.cents/100;
-      days[date]={from:date,to:date,buyers:g.contacts.size+g.missingContacts,knownBuyers:g.contacts.size,newBuyers:g.newContacts.size+g.missingContacts,knownNewBuyers:g.newContacts.size,missingContacts:g.missingContacts,payments:g.payments,revenue:revenue,avgPrice:g.payments?revenue/g.payments:null};
+      days[date]={from:date,to:date,buyers:g.contacts.size+g.missingContacts,knownBuyers:g.contacts.size,newBuyers:g.newContacts.size+g.missingContacts,knownNewBuyers:g.newContacts.size,missingContacts:g.missingContacts,payments:g.payments,revenue:revenue,avgPrice:g.payments?revenue/g.payments:null,medianPrice:medianPrice(g.orderAmounts)};
     }
     // Keep exact weekly uniqueness, including weeks clipped by a selected month.
     // Only aggregate counts leave this function; contact IDs remain private.
@@ -43,13 +94,13 @@
     function weeklyRange(from,to){var key=from+'|'+to;if(!weekGroups[key])weekGroups[key]={from:from,to:to,payments:0,cents:0,contacts:new Set(),newContacts:new Set(),missingContacts:0};return key;}
     timelineModel.buckets(sourceStart,sourceEnd,'week').forEach(function(b){weeklyRange(b.from,b.to);});
     Object.values(months).forEach(function(m){timelineModel.buckets(m.from,m.to,'week').forEach(function(b){weeklyRange(b.from,b.to);});});
-    all.filter(sales.isPaidOrder).forEach(function(r){
+    paid.forEach(function(r){
       var monday=weekStart(r.date),sunday=sales.shift(monday,6),from=monday<sourceStart?sourceStart:monday,to=sunday>sourceEnd?sourceEnd:sunday,m=months[r.date.slice(0,7)];
       var keys=new Set([weeklyRange(from,to),weeklyRange(from<m.from?m.from:from,to>m.to?m.to:to)]);
       keys.forEach(function(key){var g=weekGroups[key];g.payments++;g.cents+=Math.round(r.revenue*100);if(r.contact){g.contacts.add(r.contact);if(first.get(r.contact)>=g.from&&first.get(r.contact)<=g.to)g.newContacts.add(r.contact);}else g.missingContacts++;});
     });
     Object.keys(weekGroups).forEach(function(key){var g=weekGroups[key],amount=g.cents/100;weeks[key]={from:g.from,to:g.to,buyers:g.contacts.size+g.missingContacts,newBuyers:g.newContacts.size+g.missingContacts,payments:g.payments,revenue:amount,avgPrice:g.payments?amount/g.payments:null};});
-    return {version:4,days:days,weeks:weeks,orderMetric:sales.ORDER_METRIC,scope:'website-direct',sourceStart:sourceStart,sourceEnd:sourceEnd,through:through,generated_at:generatedAt||new Date().toISOString(),months:months};
+    return {version:4,days:days,weeks:weeks,orderMetric:sales.ORDER_METRIC,scope:'website-direct',sourceStart:sourceStart,sourceEnd:sourceEnd,through:through,generated_at:generatedAt||new Date().toISOString(),months:months,paymentDistribution:{version:paymentBandVersion,days:paymentDays}};
   }
   function valid(data){return !!data&&(data.version===3||data.version===4)&&data.orderMetric===sales.ORDER_METRIC&&data.scope==='website-direct'&&!!data.months&&sales.isoDate(data.sourceStart)&&sales.isoDate(data.sourceEnd);}
   // Same Adesk site series as the finance chart; never substitute CRM money.
@@ -101,5 +152,6 @@
       return Object.assign({},stats,b,{month:b.from.slice(0,7),date:step==='day'?b.from:null,step:step,users:users,c1:users>0&&Number.isFinite(stats.newBuyers)?stats.newBuyers/users:null});
     });
   }
-  return {withAdeskRevenue:withAdeskRevenue,withConversions:withConversions,rangeSeries:rangeSeries,rangeStats:rangeStats,dailySeries:dailySeries,fromRows:fromRows,valid:valid,series:series,monthEnd:end,addMonths:add};
+  return {withAdeskRevenue:withAdeskRevenue,withConversions:withConversions,rangeSeries:rangeSeries,rangeStats:rangeStats,dailySeries:dailySeries,fromRows:fromRows,valid:valid,series:series,monthEnd:end,addMonths:add,
+    paymentLimits:paymentLimits,paymentBandsAvailable:paymentBandsAvailable,paymentSeries:paymentSeries,paymentSummary:paymentSummary};
 });
