@@ -6,8 +6,10 @@
   var leadData=null,leadError='',leadLoading=false,leadRequest=null;
   var revenueData=null,revenueLive=false,revenueError='';
   var detailMonth=null,dayReport=null,dayReportKey='',dayRequestId=0,dayLoading=false,dayError='';
+  var chartReport=null,chartReportKey='',chartRequestId=0,chartLoading=false,chartError='';
   var state={selected:['users','revenue'],from:null,to:null,mode:'values'},points=[],getReport=window.MetrikaUsers.client(function(url,options){var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},30000);return fetch(url,Object.assign({},options,{signal:controller.signal})).finally(function(){clearTimeout(timer);});});
   try{var saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved){state.selected=Array.isArray(saved.selected)?saved.selected.filter(function(id){return metrics.some(function(m){return m.id===id;});}):state.selected;state.from=/^\d{4}-\d{2}$/.test(saved.from)?saved.from:null;state.to=/^\d{4}-\d{2}$/.test(saved.to)?saved.to:null;state.mode=saved.mode==='index'?'index':'values';}}catch(ignored){}
+  state.step=saved&&['day','week','month'].includes(saved.step)?saved.step:'month';
   function $(id){return document.getElementById(id);}
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch(ignored){}}
   function label(ym){return new Date(ym+'-01T00:00:00Z').toLocaleDateString('ru-RU',{month:'short',year:'numeric',timeZone:'UTC'});}
@@ -18,7 +20,16 @@
   function bounds(){var keys=Object.keys(data.months).sort(),lo=keys[0],hi=keys[keys.length-1];if(!validMonth(state.to))state.to=hi;state.to=state.to<lo?lo:state.to>hi?hi:state.to;if(!validMonth(state.from))state.from=model.addMonths(state.to,-11);state.from=state.from<lo?lo:state.from>state.to?state.to:state.from;
     ['pmFrom','pmTo'].forEach(function(id){$(id).disabled=false;$(id).min=data.sourceStart;$(id).max=data.sourceEnd;});$('pmPreset').disabled=false;$('pmPreset').value=state.from===model.addMonths(hi,-1)&&state.to===state.from?'last_month':state.from===model.addMonths(hi,-11)&&state.to===hi?'12m':state.from===hi.slice(0,4)+'-01'&&state.to===hi?'year':state.from===lo&&state.to===hi?'all':'custom';$('pmFrom').value=state.from+'-01';$('pmTo').value=data.months[state.to].to;if(window.WowlifeDatePicker){window.WowlifeDatePicker.enhance(root);window.WowlifeDatePicker.refresh();}$('pmMode').value=state.mode;
   }
-  function pointLabel(p){return p.date?new Date(p.date+'T00:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}):label(p.month);}
+  function pointLabel(p){if(p.step==='week')return dateLabel(p.from)+'–'+dateLabel(p.to);return p.date?new Date(p.date+'T00:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}):label(p.month);}
+  function chartRange(){var first=data.months[detailMonth||state.from],last=data.months[detailMonth||state.to];return first&&last?{from:first.from,to:last.to}:null;}
+  function chartUsers(){return state.step==='month'?report:state.step==='day'&&detailMonth?dayReport:chartReport;}
+  function loadChartUsers(force){
+    if(!data||state.step==='month'||state.step==='day'&&detailMonth)return;
+    var range=chartRange();if(!range)return;var key=range.from+'|'+range.to+'|'+state.step;
+    if(!force&&key===chartReportKey)return;chartReportKey=key;chartReport=null;chartError='';chartLoading=true;var id=++chartRequestId;draw();
+    getReport({from:range.from,to:range.to,step:state.step}).then(function(r){if(id!==chartRequestId)return;if(r.sampled)throw Error('ответ получен с семплированием');chartReport=r;}).catch(function(e){if(id===chartRequestId)chartError=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===chartRequestId){chartLoading=false;draw();}});
+  }
+  function refreshChartUsers(force){if(state.step==='day'&&detailMonth)loadDays(force);else if(state.step==='month')loadUsers(force);else loadChartUsers(force);}
   function leadPeriod(p){return p.leadsPartial?'Лиды за '+dateLabel(p.leadsFrom)+'–'+dateLabel(p.leadsTo):'';}
   function cells(p){return metrics.map(function(m){var id=m.id;return '<td data-metric="'+id+'"'+(['users','buyers','avgPrice'].includes(id)?' class="pm-group-start"':'')+(id==='c1'?' title="Новые покупатели: '+format(p.newBuyers,'buyers')+'"':id==='leads'&&p.leads!==null?' title="'+leadPeriod(p)+(p.leadsPartial?'. ':'')+'Лиды CRM: '+format(p.crmLeads,'leads')+' + корзины: '+format(p.baskets,'leads')+'"':id==='leadConversion'&&p.leadsPartial?' title="Конверсия недоступна: лиды и пользователи за разные периоды"':'')+'>'+format(p[id],id)+(id==='leads'&&p.leadsPartial?'<small>'+dateLabel(p.leadsFrom)+'–'+dateLabel(p.leadsTo)+'</small>':'')+'</td>';}).join('');}
   function revealMonthDays(){
@@ -28,8 +39,8 @@
     wrap.scrollIntoView({block:'nearest',inline:'nearest'});
     wrap.scrollLeft=left;
   }
-  function openMonth(ym,fromChart){if(!data||!data.months[ym])return;detailMonth=detailMonth===ym?null:ym;dayRequestId++;dayReport=null;dayReportKey='';dayError='';dayLoading=false;draw();if(detailMonth)loadDays(false);if(fromChart)$('pmBack').scrollIntoView({block:'start',behavior:'smooth'});else if(detailMonth)revealMonthDays();}
-  function closeMonth(){detailMonth=null;dayRequestId++;dayLoading=false;dayError='';draw();}
+  function openMonth(ym,fromChart){if(!data||!data.months[ym])return;detailMonth=detailMonth===ym?null:ym;state.step=detailMonth?'day':'month';persist();chartRequestId++;chartLoading=false;dayRequestId++;dayReport=null;dayReportKey='';dayError='';dayLoading=false;draw();if(detailMonth)loadDays(false);if(fromChart)$('pmBack').scrollIntoView({block:'start',behavior:'smooth'});else if(detailMonth)revealMonthDays();}
+  function closeMonth(){detailMonth=null;state.step='month';persist();chartRequestId++;chartLoading=false;dayRequestId++;dayLoading=false;dayError='';draw();}
   function loadDays(force){
     if(!data||!detailMonth||!data.days)return;
     var m=data.months[detailMonth],key=m.from+'|'+m.to;
@@ -38,21 +49,30 @@
   }
   function withLeads(list){return list.map(function(p){var available=leadData?window.LeadMetrics.availableRangeStats(leadData,p.from,p.to):null,value=available&&available.counts;return model.withConversions(Object.assign({},p,{leads:value?value.leads:null,crmLeads:value?value.crmLeads:null,baskets:value?value.baskets:null,leadsFrom:available?available.from:null,leadsTo:available?available.to:null,leadsPartial:!!(available&&available.partial)}));});}
   function draw(){
-    if(!data)return;bounds();if(detailMonth&&(detailMonth<state.from||detailMonth>state.to)){detailMonth=null;dayRequestId++;dayLoading=false;}var monthly=model.withAdeskRevenue(withLeads(model.series(data,state.from,state.to,report)),revenueData);points=detailMonth?model.withAdeskRevenue(withLeads(model.dailySeries(data,detailMonth,dayReport)),revenueData):monthly;
+    if(!data)return;bounds();if(detailMonth&&(detailMonth<state.from||detailMonth>state.to)){detailMonth=null;dayRequestId++;dayLoading=false;}var monthly=model.withAdeskRevenue(withLeads(model.series(data,state.from,state.to,report)),revenueData);
+    var range=chartRange(),daily=detailMonth?model.withAdeskRevenue(withLeads(model.dailySeries(data,detailMonth,dayReport)),revenueData):[];
+    var wanted=range&&range.from+'|'+range.to+'|'+state.step,activeChartReport=state.step==='month'||state.step==='day'&&detailMonth?chartUsers():chartReportKey===wanted?chartReport:null;
+    points=range?model.withAdeskRevenue(withLeads(model.rangeSeries(data,range.from,range.to,state.step,activeChartReport)),revenueData):[];
+    $('pmStep').value=state.step;
     $('pmMeta').textContent='Покупки — CRM по '+dateLabel(data.sourceEnd)+' · выручка — Адеск, сайт СПб + Москва, без B2B · даты по Москве';
     var coverage=revenueData&&revenueData.coverage,msk=coverage&&coverage.siteMsk,spb=coverage&&coverage.siteSpb;
     $('pmRevenueStatus').textContent=msk&&spb?'Выручка Адеска по '+dateLabel(msk.to<spb.to?msk.to:spb.to)+'. За даты вне покрытия — прочерк.':revenueError?'Выручка Адеска недоступна: '+revenueError:'Загружаю выручку сайта из Адеска…';
     $('pmTableBody').innerHTML=monthly.map(function(p){var partial=p.from!==p.month+'-01'||p.to!==model.monthEnd(p.month),opened=detailMonth===p.month;var row='<tr class="pm-month-row'+(opened?' pm-month-open':'')+'"><td><button type="button" class="pm-month-toggle" data-month="'+p.month+'" aria-expanded="'+opened+'"'+(opened?' aria-controls="pmDays"':'')+'><span aria-hidden="true">'+(opened?'▾':'▸')+'</span>'+label(p.month)+'</button>'+(partial?'<small>по '+dateLabel(p.to)+'</small>':'')+'</td>'+cells(p)+'</tr>';
-      if(opened){var header=$('pmTableHead').innerHTML.replace('Месяц','День');row+='<tr class="pm-days-row"><td colspan="10"><div id="pmDays" class="pm-days" role="region" aria-label="Дни за '+label(p.month)+'">'+(points.length?'<table class="pm-table pm-day-table"><colgroup>'+$('pmTableColumns').innerHTML+'</colgroup><thead>'+header+'</thead><tbody>'+points.map(function(d){return '<tr><td>'+pointLabel(d)+'</td>'+cells(d)+'</tr>';}).join('')+'</tbody></table>':'<p>Дневные данные появятся после обновления показателей.</p>')+'</div></td></tr>';}
+      if(opened){var header=$('pmTableHead').innerHTML.replace('Месяц','День');row+='<tr class="pm-days-row"><td colspan="10"><div id="pmDays" class="pm-days" role="region" aria-label="Дни за '+label(p.month)+'">'+(daily.length?'<table class="pm-table pm-day-table"><colgroup>'+$('pmTableColumns').innerHTML+'</colgroup><thead>'+header+'</thead><tbody>'+daily.map(function(d){return '<tr><td>'+pointLabel(d)+'</td>'+cells(d)+'</tr>';}).join('')+'</tbody></table>':'<p>Дневные данные появятся после обновления показателей.</p>')+'</div></td></tr>';}
       return row;
     }).join('');
-    $('pmBack').hidden=!detailMonth;$('pmDetailLabel').textContent=detailMonth?label(detailMonth)+' · по дням':'По месяцам · нажмите на месяц, чтобы раскрыть дни';
+    var stepLabel={day:'По дням',week:'По неделям',month:'По месяцам'}[state.step];
+    $('pmBack').hidden=!detailMonth;$('pmDetailLabel').textContent=(detailMonth?label(detailMonth)+' · ':'')+stepLabel+(state.step==='month'&&!detailMonth?' · нажмите на месяц, чтобы раскрыть дни':'');
     $('pmDailyRefresh').hidden=!detailMonth||!!data.days;
     $('pmCoverage').hidden=false;
     $('pmCoverage').textContent=leadLoading?'Загружаю лиды и корзины…':leadError?'Лиды недоступны: '+leadError:leadData?'Лиды = CRM без активаций, спама, дублей и партнёров + все корзины по дате создания. Снимок '+dateLabel(leadData.latestCreated)+' · доступны по '+dateLabel(leadData.coverageEnd)+'. Неполный итог показан с датами; конверсия — только за одинаковый период. За дни вне выгрузки — прочерк.':'Лиды CRM ещё не загружены.';
     var activeReport=detailMonth?dayReport:report,activeLoading=detailMonth?dayLoading:loading,activeError=detailMonth?dayError:error;
     $('pmMetrikaStatus').textContent=activeLoading?'Загружаю пользователей из Яндекс.Метрики…':activeError?'Пользователи и конверсии недоступны: '+activeError:activeReport?'Метрика: уникальные посетители '+(detailMonth?'каждого дня':'каждого месяца')+' · обновлено '+new Date(activeReport.generated_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Пользователи и конверсии загружаются отдельно от заказов.';
     $('pmRetry').hidden=!activeError;chart();
+    var extra=state.step==='week'||state.step==='day'&&!detailMonth;
+    $('pmChartStatus').hidden=!extra;
+    $('pmChartStatus').textContent=extra?(chartLoading?'Загружаю пользователей для выбранного шага…':chartError?'Пользователи графика недоступны: '+chartError:state.step==='week'&&!data.weeks?'Недельные покупки загружаются. При необходимости нажмите «Обновить данные» сверху.':state.step==='week'?'Неделя: понедельник–воскресенье, границы обрезаны выбранным периодом. Пользователи и платящие уникальны внутри недели.':'Пользователи и платящие уникальны внутри дня.') :'';
+    $('pmChartRetry').hidden=!extra||!chartError;
   }
   function showTooltip(i,x){var p=points[i];if(!p)return;var tip=$('pmTooltip');tip.innerHTML='<div class="pm-tip-heading">'+escape(pointLabel(p))+'<span>Показатели</span></div>'+metrics.filter(function(m){return state.selected.includes(m.id);}).map(function(m){return '<div class="pm-tip-row"><i style="border-color:'+m.color+'"></i><span>'+m.label+(m.id==='leads'&&p.leadsPartial?'<small>'+leadPeriod(p)+'</small>':'')+'</span><strong>'+format(p[m.id],m.id)+'</strong></div>';}).join('');tip.hidden=false;var w=$('pmChart').clientWidth;tip.style.left=Math.max(8,Math.min(w-tip.offsetWidth-8,x-tip.offsetWidth/2))+'px';tip.style.top='8px';var guide=$('pmGuide');if(guide){guide.setAttribute('x1',String(x));guide.setAttribute('x2',String(x));guide.removeAttribute('hidden');}}
   function chart(){
@@ -71,13 +91,13 @@
     for(var t=0;t<=4;t++){var yy=T+ph-t*ph/4;svg+='<line class="pm-grid" x1="'+L+'" x2="'+(L+pw)+'" y1="'+yy+'" y2="'+yy+'"/>';}
     axes.forEach(function(a,ai){var ax=ai===0?L-8:ai===1?L+pw+8:W-2,anchor=ai===0?'end':ai===1?'start':'end',unit=a==='money'?'₽':a==='percent'?'Конверсия, %':a==='index'?'Индекс':'Количество';svg+='<text x="'+ax+'" y="14" text-anchor="'+anchor+'" style="font-size:10px">'+unit+'</text>';for(var t=0;t<=4;t++){var val=maxima[a]*t/4;svg+='<text x="'+ax+'" y="'+(T+ph-t*ph/4+4)+'" text-anchor="'+anchor+'">'+(a==='percent'?(val*100).toFixed(1):short(val))+'</text>';}});
     var stride=Math.max(1,Math.ceil(points.length/(W<500?4:9)));
-    points.forEach(function(p,i){if(i%stride===0||i===points.length-1)svg+='<text '+(!detailMonth?'class="pm-month-label" data-month="'+p.month+'" tabindex="0" role="button" aria-label="Раскрыть '+label(p.month)+'" ':'')+'x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escape(pointLabel(p))+'</text>';});
+    points.forEach(function(p,i){if(i%stride===0||i===points.length-1)svg+='<text '+(state.step==='month'?'class="pm-month-label" data-month="'+p.month+'" tabindex="0" role="button" aria-label="Раскрыть '+label(p.month)+'" ':'')+'x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle">'+escape(p.step==='week'?new Date(p.from+'T00:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}):pointLabel(p))+'</text>';});
     plotted.forEach(function(s){var coords=s.values.map(function(v,i){return v===null?null:[x(i),y(v,s.axis)];});var d=window.RevenueDynamics.linePath(coords);svg+='<path class="pm-line" stroke="'+s.m.color+'" d="'+d+'"/>';s.values.forEach(function(v,i){if(v!==null)svg+='<circle cx="'+x(i)+'" cy="'+y(v,s.axis)+'" r="4" fill="var(--surface-1)" stroke="'+s.m.color+'" stroke-width="2.5"/>';});});
     svg+='<line id="pmGuide" class="pm-guide" y1="'+T+'" y2="'+(T+ph)+'" hidden/>';
     points.forEach(function(p,i){var half=points.length>1?pw/(points.length-1)/2:pw/2;svg+='<rect class="pm-hit" data-point="'+i+'" x="'+Math.max(L,x(i)-half)+'" y="'+T+'" width="'+(Math.min(L+pw,x(i)+half)-Math.max(L,x(i)-half))+'" height="'+ph+'" fill="transparent" tabindex="0" role="button" aria-label="'+escape(pointLabel(p)+'; '+selected.map(function(m){return m.label+': '+format(p[m.id],m.id);}).join('; '))+'"/>';});
     host.innerHTML=svg+'</svg><div id="pmTooltip" class="pm-tooltip" hidden></div>';
     host.querySelectorAll('.pm-hit').forEach(function(hit){var i=+hit.dataset.point;hit.addEventListener('pointermove',function(e){showTooltip(i,x(i));});hit.addEventListener('focus',function(){showTooltip(i,x(i));});hit.addEventListener('blur',function(){$('pmTooltip').hidden=true;});});
-    if(!detailMonth){host.querySelectorAll('.pm-hit').forEach(function(hit){var ym=points[+hit.dataset.point].month;hit.addEventListener('click',function(){openMonth(ym,true);});hit.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openMonth(ym,true);}});});}
+    if(state.step==='month'){host.querySelectorAll('.pm-hit').forEach(function(hit){var ym=points[+hit.dataset.point].month;hit.addEventListener('click',function(){openMonth(ym,true);});hit.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openMonth(ym,true);}});});}
     host.onpointerleave=function(){$('pmTooltip').hidden=true;var guide=$('pmGuide');if(guide)guide.setAttribute('hidden','');};
     $('pmScaleNote').textContent=state.mode==='index'?'Первое ненулевое значение каждой линии = 100. Подсказка показывает исходные значения.':'Пользователи, заказы и лиды — количественная шкала; рубли и конверсии — отдельные шкалы.';
   }
@@ -86,7 +106,7 @@
     if(!force&&key===reportKey)return;reportKey=key;report=null;error='';loading=true;var id=++requestId;draw();
     getReport({from:from,to:to,step:'month'}).then(function(r){if(id!==requestId)return;if(r.sampled)throw Error('ответ получен с семплированием');report=r;}).catch(function(e){if(id===requestId)error=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===requestId){loading=false;draw();}});
   }
-  function accept(d){if(!model.valid(d))return;if(data&&(d.sourceEnd<data.sourceEnd||d.sourceEnd===data.sourceEnd&&String(d.generated_at)<String(data.generated_at)&&!(d.days&&!data.days)))return;data=d;if(!root.closest('[data-panel]').hidden){draw();if(started){loadUsers(false);if(detailMonth)loadDays(false);}}}
+  function accept(d){if(!model.valid(d))return;if(data&&(d.sourceEnd<data.sourceEnd||d.sourceEnd===data.sourceEnd&&String(d.generated_at)<String(data.generated_at)&&!(d.days&&!data.days)))return;data=d;if(!root.closest('[data-panel]').hidden){draw();if(started){loadUsers(false);if(detailMonth)loadDays(false);loadChartUsers(false);}}}
   function acceptRevenue(next,live){
     if(!next||next.version!==1||!next.days||!next.coverage||!next.coverage.siteMsk||!next.coverage.siteSpb)return;
     if(revenueLive&&!live)return;
@@ -96,7 +116,7 @@
   }
   window.__productMetricsSetRevenueData=function(next){acceptRevenue(next,true);};
   window.__productMetricsSetData=accept;
-  window.__productMetricsRerender=function(){if(!root.closest('[data-panel]').hidden){start();draw();loadUsers(false);if(detailMonth)loadDays(false);}};
+  window.__productMetricsRerender=function(){if(!root.closest('[data-panel]').hidden){start();draw();loadUsers(false);if(detailMonth)loadDays(false);loadChartUsers(false);}};
   function loadLeads(){
     if(leadRequest)return leadRequest;
     leadLoading=true;leadError='';
@@ -108,12 +128,14 @@
   function start(){if(started)return;started=true;loadLeads();
     if(window.__revenueTimelineData)acceptRevenue(window.__revenueTimelineData,true);
     fetch('data/revenue-timeline.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw Error('не удалось прочитать источник');return r.json();}).then(function(d){acceptRevenue(d,false);}).catch(function(e){revenueError=e.message;if(data&&!root.closest('[data-panel]').hidden)draw();});
-    fetch('data/product-metrics.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw Error('CRM недоступна');return r.json();}).then(accept).catch(function(e){if(!data)$('pmMeta').textContent='Не удалось загрузить показатели CRM. Нажмите «Обновить данные» сверху. '+e.message;});if(data){draw();loadUsers(false);}}
+    fetch('data/product-metrics.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw Error('CRM недоступна');return r.json();}).then(accept).catch(function(e){if(!data)$('pmMeta').textContent='Не удалось загрузить показатели CRM. Нажмите «Обновить данные» сверху. '+e.message;});if(data){draw();loadUsers(false);loadChartUsers(false);}}
   $('pmChecks').innerHTML=metrics.map(function(m){return '<label class="pm-check" style="--pm-color:'+m.color+'"><input type="checkbox" data-metric="'+m.id+'" '+(state.selected.includes(m.id)?'checked':'')+'><span class="pm-dot"></span>'+m.label+'</label>';}).join('');
   $('pmChecks').addEventListener('change',function(e){var id=e.target.dataset.metric;if(!id)return;state.selected=metrics.filter(function(m){return $('pmChecks').querySelector('[data-metric="'+m.id+'"]').checked;}).map(function(m){return m.id;});persist();draw();});
-  ['pmFrom','pmTo'].forEach(function(id){$(id).addEventListener('change',function(){var ym=this.value.slice(0,7);if(!validMonth(ym))return;state[id==='pmFrom'?'from':'to']=ym;if(state.from>state.to)state[id==='pmFrom'?'to':'from']=ym;$('pmPreset').value='custom';persist();draw();loadUsers(false);});});
-  $('pmPreset').addEventListener('change',function(){if(!data||this.value==='custom')return;var hi=data.sourceEnd.slice(0,7);state.to=hi;if(this.value==='last_month'){state.to=model.addMonths(hi,-1);state.from=state.to;}else state.from=this.value==='12m'?model.addMonths(hi,-11):this.value==='year'?hi.slice(0,4)+'-01':data.sourceStart.slice(0,7);persist();draw();loadUsers(false);});
+  ['pmFrom','pmTo'].forEach(function(id){$(id).addEventListener('change',function(){var ym=this.value.slice(0,7);if(!validMonth(ym))return;state[id==='pmFrom'?'from':'to']=ym;if(state.from>state.to)state[id==='pmFrom'?'to':'from']=ym;$('pmPreset').value='custom';persist();draw();loadUsers(false);loadChartUsers(false);});});
+  $('pmPreset').addEventListener('change',function(){if(!data||this.value==='custom')return;var hi=data.sourceEnd.slice(0,7);state.to=hi;if(this.value==='last_month'){state.to=model.addMonths(hi,-1);state.from=state.to;}else state.from=this.value==='12m'?model.addMonths(hi,-11):this.value==='year'?hi.slice(0,4)+'-01':data.sourceStart.slice(0,7);persist();draw();loadUsers(false);loadChartUsers(false);});
+  $('pmStep').addEventListener('change',function(){state.step=this.value;chartRequestId++;chartReportKey='';chartReport=null;chartLoading=false;chartError='';persist();draw();refreshChartUsers(false);});
   $('pmMode').addEventListener('change',function(){state.mode=this.value;persist();draw();});$('pmRetry').addEventListener('click',function(){if(detailMonth)loadDays(true);else loadUsers(true);});
+  $('pmChartRetry').addEventListener('click',function(){refreshChartUsers(true);});
   $('pmTableBody').addEventListener('click',function(e){var button=e.target.closest('[data-month]');if(button)openMonth(button.dataset.month);});
   $('pmChart').addEventListener('click',function(e){var label=e.target.closest('[data-month]');if(label)openMonth(label.dataset.month,true);});
   $('pmChart').addEventListener('keydown',function(e){var label=e.target.closest('[data-month]');if(label&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openMonth(label.dataset.month,true);}});

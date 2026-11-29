@@ -14,7 +14,7 @@
 })();
 </script>
 <link rel="stylesheet" href="./styles/dashboard-shell.css?v=20261119">
-<link rel="stylesheet" href="./styles/product-metrics.css?v=20261125-compact">
+<link rel="stylesheet" href="./styles/product-metrics.css?v=20261129-step">
 <link rel="stylesheet" href="./scripts/date-picker.css?v=month-grid-20261115">
 <link rel="stylesheet" href="./scripts/lead-activity.css?v=20261118">
 <script src="./scripts/date-picker.js?v=product-month-20261122" defer></script>
@@ -2689,7 +2689,7 @@ window.__salesActSetData = function(newData){
 <script src="scripts/sales-classifier.js?v=adesk-only-classification-20261118"></script>
 <script src="scripts/sales-analytics-model.js?v=product-20261122b"></script>
 <script src="scripts/revenue-dynamics.js?v=product-style-20261122"></script>
-<script src="scripts/product-metrics-model.js?v=20261125-available-leads"></script>
+<script src="scripts/product-metrics-model.js?v=20261129-step"></script>
 <script src="scripts/lead-metrics.js?v=20261125-available-leads"></script>
 <script src="scripts/lead-activity.js?v=20261118"></script>
 <script src="scripts/lead-activity-ui.js?v=20261118-labels"></script>
@@ -4058,7 +4058,8 @@ window.__salesActSetData = function(newData){
     <h3>Динамика показателей</h3>
     <div class="pm-drill-nav"><button type="button" id="pmBack" hidden>← К месяцам</button><span id="pmDetailLabel"></span><button type="button" id="pmDailyRefresh" hidden>Обновить данные</button></div>
     <div id="pmChecks" class="pm-checks" role="group" aria-label="Метрики на графике"></div>
-    <div class="pm-chart-controls"><p id="pmScaleNote"></p><label><select id="pmMode" aria-label="Масштаб графика"><option value="values">Значения</option><option value="index">Динамика · начало = 100</option></select></label></div>
+    <div class="pm-chart-controls"><p id="pmScaleNote"></p><div class="pm-chart-settings"><label><span>Шаг</span><select id="pmStep" aria-label="Шаг графика"><option value="day">По дням</option><option value="week">По неделям</option><option value="month" selected>По месяцам</option></select></label><label><span>Масштаб</span><select id="pmMode" aria-label="Масштаб графика"><option value="values">Значения</option><option value="index">Динамика · начало = 100</option></select></label></div></div>
+    <div class="pm-status"><span id="pmChartStatus" hidden></span><button type="button" id="pmChartRetry" hidden>Повторить загрузку</button></div>
     <div class="pm-chart" id="pmChart"></div>
     <details class="pm-definitions"><summary>Как считаются показатели</summary>
       <p>Пользователи — уникальные посетители всего сайта за каждый месяц, без суммирования дней. Платящие пользователи — уникальные ID контактов с оплаченной покупкой за месяц. Payments — уникальные успешные заказы с сертификатами и положительной суммой. Выручка — поступления сайта из Адеска. Средний чек — сумма оплаченных заказов CRM после скидок / число этих заказов. Маркетплейсы и B2B исключены.</p>
@@ -4982,7 +4983,7 @@ window.__salesActSetData = function(newData){
 </div>
 
 <script src="scripts/metrika-users.js?v=20261118"></script>
-<script src="scripts/product-metrics-ui.js?v=20261128-lead-refresh"></script>
+<script src="scripts/product-metrics-ui.js?v=20261129-step"></script>
 <script src="scripts/opiu-payroll.js?v=channels-20261129"></script>
 <script src="scripts/fot-revenue-chart.js?v=20261129-hover"></script>
 <script>
