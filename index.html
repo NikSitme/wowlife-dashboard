@@ -2525,6 +2525,14 @@ window.__salesActSetData = function(newData){
   <div class="kpi-row" id="ws-kpi-row"></div>
   <p class="data-notice" id="ws-quality" aria-live="polite"></p>
 
+  <div class="panel" id="ws-cert-panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Электронные и физические сертификаты</h2>
+    </div>
+      <p class="panel-note">Только продажи сайта: количество сертификатов и сумма CRM по типу товара. Период и города — из общего фильтра. Выбор источников на этот блок не влияет.</p>
+    <div id="ws-cert-stat"></div>
+  </div>
+
   <div class="panel" id="ws-lead-panel">
     <div class="panel-head">
       <h2 class="panel-title">Продажи сайта: из лида и без лида</h2>
@@ -2555,14 +2563,6 @@ window.__salesActSetData = function(newData){
     </div>
     <details><summary>Как считается</summary><p class="panel-note">Один уникальный ID — один лид. Берём дату создания, а не длительность обработки; текстовое время выгрузки переводим из UTC в МСК (+3 часа), включая смену даты. Все источники включены, без фильтра результата и менеджера. По умолчанию — 12 месяцев до вчерашнего дня. Дни без записей внутри доступного диапазона считаются нулевыми; это распределение записей выгрузки, а не подтверждение её полноты. Данные обновляются вместе с кнопкой «Обновить данные».</p><p class="panel-note" id="la-provenance"></p><a href="https://docs.google.com/spreadsheets/d/1vjVXyWcdbGmLJ5d9Zs9va0_2gMD1C8JdWUKssDvAQ8M/edit#gid=1782624462" target="_blank" rel="noopener">Открыть вкладку «Лиды» →</a></details>
   </section>
-
-  <div class="panel" id="ws-cert-panel">
-    <div class="panel-head">
-      <h2 class="panel-title">Электронные и физические сертификаты</h2>
-    </div>
-      <p class="panel-note">Только продажи сайта: количество сертификатов и сумма CRM по типу товара. Период и города — из общего фильтра. Выбор источников на этот блок не влияет.</p>
-    <div id="ws-cert-stat"></div>
-  </div>
 
   <div class="panel" id="ws-packaging-panel">
     <div class="panel-head">
