@@ -35,22 +35,33 @@ const zero=payroll.channelPayroll(fixture);assert.equal(zero.site.ratio,null);as
 assert.equal(payroll.channelPayroll({}),null);
 assert.equal(JSON.stringify(months),before,'source unchanged');
 
-const ids=['fotMarketplaceToggle','fotRevenueChart','fotRevenueTitle','fotRevenueMethod','fotRevenueValue','fotRevenueSummary','fotRevenueRows'];
-const nodes=Object.fromEntries(ids.map(id=>[id,{checked:false,clientWidth:1090,textContent:'',innerHTML:'',events:{},addEventListener(k,fn){this.events[k]=fn;}}]));
+const ids=['fotMarketplaceToggle','fotRevenueChart','fotRevenueTitle','fotRevenueMethod','fotRevenueValue','fotRevenueSummary','fotRevenueRows','fotRevenueTooltip','fotRevenueGuide','fotRevenueGuideX','fotRevenueGuideY','fotRevenueGuideYLine','fotRevenueAxisYBox','fotRevenueAxisY','fotRevenueAxisX','fotRevenueAxisMonth'];
+function element(){return {checked:false,clientWidth:1090,scrollLeft:0,offsetWidth:320,textContent:'',innerHTML:'',hidden:true,style:{},attributes:{},events:{},addEventListener(k,fn){this.events[k]=fn;},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];},querySelectorAll(){this.hits=Array.from(this.innerHTML.matchAll(/class="fot-ratio-hit" data-point="(\d+)"/g),m=>Object.assign(element(),{dataset:{point:m[1]}}));return this.hits;}};}
+const nodes=Object.fromEntries(ids.map(id=>[id,element()]));
 const context={window:{OpiuPayroll:payroll,SalesAnalytics:{today:()=> '2026-11-29'}},document:{getElementById:id=>nodes[id]}};
 vm.runInNewContext(fs.readFileSync('scripts/fot-revenue-chart.js','utf8'),context);
 const index=months.findIndex(m=>m.label==='2026-10'),render=context.window.FotRevenueChart.render;
 render(months,{from:index,to:index});
 assert(nodes.fotRevenueTitle.textContent.includes('сайта'));assert(nodes.fotRevenueValue.textContent.includes('29,46'));
 assert(nodes.fotRevenueSummary.textContent.includes('1 481 714,50'));assert(nodes.fotRevenueMethod.textContent.includes('без B2B'));
+nodes.fotRevenueChart.hits[index].events.pointermove();
+assert.equal(nodes.fotRevenueTooltip.hidden,false);assert(nodes.fotRevenueTooltip.innerHTML.includes('29,46%'));assert(nodes.fotRevenueTooltip.innerHTML.includes('1 481 714,50'));
+assert.equal(nodes.fotRevenueAxisY.textContent,'29,46%');assert.equal(nodes.fotRevenueAxisMonth.textContent,'окт 26');
+assert.equal(nodes.fotRevenueGuideX.attributes.x1,nodes.fotRevenueGuideX.attributes.x2);assert.equal(nodes.fotRevenueGuideYLine.attributes.y1,nodes.fotRevenueGuideYLine.attributes.y2);
+nodes.fotRevenueChart.onpointerleave();assert.equal(nodes.fotRevenueTooltip.hidden,true);assert('hidden' in nodes.fotRevenueGuide.attributes);
 nodes.fotMarketplaceToggle.checked=true;nodes.fotMarketplaceToggle.events.change();
 assert(nodes.fotRevenueTitle.textContent.includes('маркетплейсов'));assert(nodes.fotRevenueValue.textContent.includes('16,12'));
 assert(nodes.fotRevenueSummary.textContent.includes('511 479,50'));assert(nodes.fotRevenueMethod.textContent.includes('Алина и Марина'));
+nodes.fotRevenueChart.hits[index].events.focus();assert(nodes.fotRevenueTooltip.innerHTML.includes('16,12%'));assert(nodes.fotRevenueTooltip.innerHTML.includes('50% заботы'));assert(nodes.fotRevenueTooltip.innerHTML.includes('77 500,00'));
+nodes.fotRevenueChart.hits[index].events.keydown({key:'Escape'});assert.equal(nodes.fotRevenueTooltip.hidden,true);
+nodes.fotRevenueChart.hits[index].events.pointerdown();assert.equal(nodes.fotRevenueTooltip.hidden,false);nodes.fotRevenueChart.onscroll();assert.equal(nodes.fotRevenueTooltip.hidden,true);
 assert(nodes.fotRevenueChart.innerHTML.includes('неполный месяц'));assert(!/NaN|Infinity/.test(nodes.fotRevenueChart.innerHTML));
 render(months,{from:0,to:months.length-1});
 const weighted=months.map(payroll.channelPayroll).reduce((s,v)=>[s[0]+v.marketplaces.payroll,s[1]+v.marketplaces.revenue],[0,0]);
 assert(nodes.fotRevenueValue.textContent.includes((weighted[0]/weighted[1]*100).toLocaleString('ru-RU',{maximumFractionDigits:2})),'period ratio uses sums, not average monthly percentage');
 nodes.fotRevenueChart.clientWidth=320;render(months,{from:0,to:0});assert(nodes.fotRevenueChart.innerHTML.includes('width="640"'),'narrow viewport scrolls inside chart');
 render([{...fixture,date:'2026-10-01'}],{from:0,to:0});assert.equal(nodes.fotRevenueValue.textContent,'—');assert(!/NaN|Infinity/.test(nodes.fotRevenueChart.innerHTML));
+nodes.fotRevenueChart.hits[0].events.focus();assert(nodes.fotRevenueTooltip.innerHTML.includes('Нет положительной выручки'));assert('hidden' in nodes.fotRevenueGuideY.attributes);
 assert(html.indexOf('id="fotRevenueCard"')<html.indexOf('id="fotYearWrap"'));assert(html.includes('window.FotRevenueChart.render(data(),range())'));
-console.log(JSON.stringify({passed:true,months:months.length,ranges,october:oct,checks:['P&L source-row parity','no double counting admins or manager','channel sum equals management payroll','B2B excluded explicitly','zero/missing/odd cents','weighted period ratio','checkbox changes numerator and denominator','refresh selection and narrow chart','source unchanged']},null,2));
+assert(html.includes('id="fotMarketplaceToggle"> Маркетплейсы'));
+console.log(JSON.stringify({passed:true,months:months.length,ranges,october:oct,checks:['P&L source-row parity','no double counting admins or manager','channel sum equals management payroll','B2B excluded explicitly','zero/missing/odd cents','weighted period ratio','checkbox changes numerator and denominator','full month hit areas / pointer / focus / tap','tooltip amounts and both axis guides','mouseleave / scroll / Escape hide hover','refresh selection and narrow chart','source unchanged']},null,2));

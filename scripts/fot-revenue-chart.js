@@ -43,15 +43,44 @@
     points.forEach(function(p){
       var i=p.index,selected=i>=range.from&&i<=range.to,cx=x(i),v=p.value;
       if(v&&v.ratio!==null){
-        var a=p.allocation,tip=label(p.month)+': '+percent(v.ratio)+' · ФОТ '+money(v.payroll)+' / выручка '+money(v.revenue);
-        if(mp)tip+=' · менеджер '+money(a.managerPayroll)+' + 50% продаж и активаций '+money(a.careShare)+' + 50% администраторов '+money(a.adminShare);
-        if(p.month.date.slice(0,7)===current)tip+=' · неполный месяц';
-        parts.push('<g tabindex="0" role="img" aria-label="'+escape(tip)+'"><title>'+escape(tip)+'</title><circle cx="'+cx.toFixed(1)+'" cy="'+y(v.ratio*100).toFixed(1)+'" r="'+(selected?5:3.5)+'" fill="var(--surface-1)" stroke="'+color+'" stroke-width="2.5" opacity="'+(selected?1:.5)+'"/></g>');
+        parts.push('<circle cx="'+cx.toFixed(1)+'" cy="'+y(v.ratio*100).toFixed(1)+'" r="'+(selected?5:3.5)+'" fill="var(--surface-1)" stroke="'+color+'" stroke-width="2.5" opacity="'+(selected?1:.5)+'"/>');
         if(selected&&(i%tickEvery===0||i===range.from||i===range.to))parts.push('<text x="'+cx.toFixed(1)+'" y="'+(y(v.ratio*100)-13).toFixed(1)+'" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="600">'+percent(v.ratio)+'</text>');
       }
       if(i%tickEvery===0||i===points.length-1)parts.push('<text x="'+cx.toFixed(1)+'" y="'+(height-12)+'" text-anchor="middle" fill="var(--text-secondary)" font-size="11">'+label(p.month)+'</text>');
     });
-    wrap.innerHTML='<svg width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="group" aria-label="Доля ФОТ в выручке '+channel+' по месяцам">'+parts.join('')+'</svg>';
+    parts.push('<g id="fotRevenueGuide" class="fot-ratio-guide" hidden pointer-events="none">'+
+      '<line id="fotRevenueGuideX" y1="'+top+'" y2="'+(height-bottom)+'"/>'+
+      '<g id="fotRevenueGuideY"><line id="fotRevenueGuideYLine" x1="'+left+'" x2="'+(width-right)+'"/>'+
+      '<rect id="fotRevenueAxisYBox" x="0" width="'+(left-3)+'" height="22" rx="4"/><text id="fotRevenueAxisY" x="'+((left-3)/2)+'" text-anchor="middle"/></g>'+
+      '<g id="fotRevenueAxisX"><rect width="72" height="22" rx="4"/><text x="36" y="15" text-anchor="middle" id="fotRevenueAxisMonth"/></g></g>');
+    points.forEach(function(p){var half=points.length>1?plotWidth/(points.length-1)/2:plotWidth/2,start=Math.max(left,x(p.index)-half),end=Math.min(width-right,x(p.index)+half),v=p.value;
+      parts.push('<rect class="fot-ratio-hit" data-point="'+p.index+'" x="'+start.toFixed(1)+'" y="'+top+'" width="'+(end-start).toFixed(1)+'" height="'+plotHeight+'" fill="transparent" tabindex="0" role="img" aria-label="'+escape(label(p.month)+': '+(v?percent(v.ratio)+'; ФОТ '+money(v.payroll)+'; выручка '+money(v.revenue):'нет данных')+(p.month.date.slice(0,7)===current?'; неполный месяц':''))+'"/>');
+    });
+    wrap.innerHTML='<svg width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="group" aria-label="Доля ФОТ в выручке '+channel+' по месяцам">'+parts.join('')+'</svg><div id="fotRevenueTooltip" class="pm-tooltip fot-ratio-tooltip" role="tooltip" hidden></div>';
+    function node(id){return document.getElementById(id);}
+    function hideTooltip(){node('fotRevenueTooltip').hidden=true;node('fotRevenueGuide').setAttribute('hidden','');}
+    function showTooltip(i){
+      var p=points[i],v=p.value,a=p.allocation,tip=node('fotRevenueTooltip'),cx=x(i);
+      tip.innerHTML='<div class="pm-tip-heading">'+label(p.month)+'<span>'+(mp?'Маркетплейсы':'Сайт')+'</span></div>'+
+        '<div class="pm-tip-row"><span>Доля ФОТ</span><strong>'+percent(v?v.ratio:null)+'</strong></div>'+
+        '<div class="pm-tip-row"><span>ФОТ</span><strong>'+(v?money(v.payroll):'—')+'</strong></div>'+
+        '<div class="pm-tip-row"><span>Выручка</span><strong>'+(v?money(v.revenue):'—')+'</strong></div>'+
+        (mp&&a?'<div class="fot-ratio-tip-detail">Менеджер: '+money(a.managerPayroll)+'<br>50% заботы: '+money(a.careShare)+'<br>50% администраторов: '+money(a.adminShare)+'</div>':'')+
+        (!v||v.ratio===null?'<div class="fot-ratio-tip-detail">'+(v?'Нет положительной выручки для расчёта':'Нет данных для расчёта')+'</div>':'')+
+        (p.month.date.slice(0,7)===current?'<div class="fot-ratio-tip-detail">Неполный месяц</div>':'');
+      tip.hidden=false;
+      var scroll=wrap.scrollLeft||0,tipWidth=tip.offsetWidth,visible=wrap.clientWidth||width;
+      var candidate=cx+20;if(candidate+tipWidth>scroll+visible-8)candidate=cx-tipWidth-20;
+      tip.style.left=Math.max(scroll+8,Math.min(scroll+visible-tipWidth-8,candidate))+'px';tip.style.top='4px';
+      node('fotRevenueGuide').removeAttribute('hidden');
+      node('fotRevenueGuideX').setAttribute('x1',cx.toFixed(1));node('fotRevenueGuideX').setAttribute('x2',cx.toFixed(1));
+      node('fotRevenueAxisX').setAttribute('transform','translate('+Math.max(left,Math.min(width-right-72,cx-36)).toFixed(1)+','+(height-bottom+8)+')');
+      node('fotRevenueAxisMonth').textContent=label(p.month);
+      if(v&&v.ratio!==null){var cy=y(v.ratio*100);node('fotRevenueGuideY').removeAttribute('hidden');node('fotRevenueGuideYLine').setAttribute('y1',cy.toFixed(1));node('fotRevenueGuideYLine').setAttribute('y2',cy.toFixed(1));node('fotRevenueAxisYBox').setAttribute('y',(cy-11).toFixed(1));node('fotRevenueAxisY').setAttribute('y',(cy+4).toFixed(1));node('fotRevenueAxisY').textContent=percent(v.ratio);}
+      else node('fotRevenueGuideY').setAttribute('hidden','');
+    }
+    wrap.querySelectorAll('.fot-ratio-hit').forEach(function(hit){var i=+hit.dataset.point;['pointermove','pointerdown','focus'].forEach(function(event){hit.addEventListener(event,function(){showTooltip(i);});});hit.addEventListener('blur',hideTooltip);hit.addEventListener('keydown',function(e){if(e.key==='Escape')hideTooltip();});});
+    wrap.onpointerleave=hideTooltip;wrap.onscroll=hideTooltip;
   }
   window.FotRevenueChart={render:render};
 })();
