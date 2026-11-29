@@ -8,6 +8,7 @@ const users={version:1,metric:'ym:s:users',step:'week',points:[{from:'2026-01-30
 const weeks=model.rangeSeries(data,'2026-01-30','2026-02-08','week',users);
 assert.equal(weeks[0].buyers,3);assert.equal(weeks[0].newBuyers,3);assert.equal(weeks[0].payments,5);assert.equal(weeks[0].revenue,1900);assert.equal(weeks[0].avgPrice,380);assert.equal(weeks[0].c1,.03);
 assert.equal(weeks[1].buyers,2);assert.equal(weeks[1].newBuyers,1);assert.equal(weeks[1].avgPrice,750);
+assert.equal(model.withConversions({...weeks[0],leads:20}).leadToPayingConversion,3/20,'weekly ratio uses three unique weekly buyers, not five summed daily buyers');
 assert.equal(Object.values(data.days).filter(p=>p.from<='2026-02-01').reduce((n,p)=>n+p.buyers,0),5,'daily buyers must not be summed as weekly unique buyers');
 const feb=model.rangeSeries(data,'2026-02-01','2026-02-08','week',{...users,points:[{from:'2026-02-01',to:'2026-02-01',users:10}]});
 assert.equal(feb[0].buyers,3);assert.equal(feb[0].newBuyers,2);assert.equal(feb[0].c1,.2);assert.equal(feb[0].avgPrice,300);

@@ -63,7 +63,8 @@
   }
   function withConversions(point){
     function ratio(n){return Number.isFinite(point.users)&&point.users>0&&Number.isFinite(n)&&n>=0?n/point.users:null;}
-    return Object.assign({},point,{leadConversion:point.leadsPartial?null:ratio(point.leads),payingConversion:ratio(point.buyers)});
+    var leadToPaying=!point.leadsPartial&&Number.isFinite(point.leads)&&point.leads>0&&Number.isFinite(point.buyers)&&point.buyers>=0?point.buyers/point.leads:null;
+    return Object.assign({},point,{leadConversion:point.leadsPartial?null:ratio(point.leads),payingConversion:ratio(point.buyers),leadToPayingConversion:leadToPaying});
   }
   function series(data,start,finish,report){
     if(!valid(data))return[];

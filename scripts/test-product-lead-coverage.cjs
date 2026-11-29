@@ -11,6 +11,7 @@ assert.deepEqual({from:november.from,to:november.to,partial:november.partial,lea
 assert.equal(leads.rangeStats(data,'2026-11-01','2026-11-24'),null,'strict range API remains strict');
 const converted=product.withConversions({users:28595,leads:november.counts.leads,leadsPartial:november.partial,buyers:436});
 assert.equal(converted.leadConversion,null,'never divide 23-day leads by a 24-day audience');
+assert.equal(converted.leadToPayingConversion,null,'never divide full-period buyers by 23-day leads');
 assert.equal(converted.payingConversion,436/28595,'unrelated conversion is retained');
 let daySum=0;
 for(let day=1;day<=24;day++){

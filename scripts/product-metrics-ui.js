@@ -2,19 +2,19 @@
   'use strict';
   var root=document.getElementById('productMetrics');if(!root)return;
   var model=window.ProductMetrics,data=null,report=null,started=false,loading=false,requestId=0,reportKey='',error='',storageKey='wowlife-product-metrics-v1';
-  var metrics=[{id:'users',label:'Пользователи',unit:'count',color:'#2871d9'},{id:'leads',label:'Лиды',unit:'count',color:'#6256bd'},{id:'leadConversion',label:'В лида',unit:'percent',color:'#007f86'},{id:'buyers',label:'Платящие',unit:'count',color:'#d43b3b'},{id:'payingConversion',label:'В платящего',unit:'percent',color:'#b35c00'},{id:'c1',label:'C1 · первая покупка',unit:'percent',color:'#e05f83'},{id:'payments',label:'Заказы',unit:'count',color:'#16a085'},{id:'avgPrice',label:'Средний чек',unit:'money',color:'#ad6bc7'},{id:'revenue',label:'Выручка',unit:'money',color:'#d49a24'}];
+  var metrics=[{id:'users',label:'Пользователи',unit:'count',color:'#2871d9'},{id:'leads',label:'Лиды',unit:'count',color:'#6256bd'},{id:'leadConversion',label:'В лида',unit:'percent',color:'#007f86'},{id:'buyers',label:'Платящие',unit:'count',color:'#d43b3b'},{id:'payingConversion',label:'В платящего',unit:'percent',color:'#b35c00'},{id:'leadToPayingConversion',label:'Из лида в платящего',unit:'percent',color:'#e05f83'},{id:'payments',label:'Заказы',unit:'count',color:'#16a085'},{id:'avgPrice',label:'Средний чек',unit:'money',color:'#ad6bc7'},{id:'revenue',label:'Выручка',unit:'money',color:'#d49a24'}];
   var leadData=null,leadError='',leadLoading=false,leadRequest=null;
   var revenueData=null,revenueLive=false,revenueError='';
   var detailMonth=null,dayReport=null,dayReportKey='',dayRequestId=0,dayLoading=false,dayError='';
   var chartReport=null,chartReportKey='',chartRequestId=0,chartLoading=false,chartError='';
   var state={selected:['users','revenue'],from:null,to:null,mode:'values'},points=[],getReport=window.MetrikaUsers.client(function(url,options){var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},30000);return fetch(url,Object.assign({},options,{signal:controller.signal})).finally(function(){clearTimeout(timer);});});
-  try{var saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved){state.selected=Array.isArray(saved.selected)?saved.selected.filter(function(id){return metrics.some(function(m){return m.id===id;});}):state.selected;state.from=/^\d{4}-\d{2}$/.test(saved.from)?saved.from:null;state.to=/^\d{4}-\d{2}$/.test(saved.to)?saved.to:null;state.mode=saved.mode==='index'?'index':'values';}}catch(ignored){}
+  try{var saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved){state.selected=Array.isArray(saved.selected)?Array.from(new Set(saved.selected.filter(function(id){return id==='c1'||metrics.some(function(m){return m.id===id;});}).map(function(id){return id==='c1'?'leadToPayingConversion':id;}))):state.selected;state.from=/^\d{4}-\d{2}$/.test(saved.from)?saved.from:null;state.to=/^\d{4}-\d{2}$/.test(saved.to)?saved.to:null;state.mode=saved.mode==='index'?'index':'values';}}catch(ignored){}
   state.step=saved&&['day','week','month'].includes(saved.step)?saved.step:'month';
   function $(id){return document.getElementById(id);}
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch(ignored){}}
   function label(ym){return new Date(ym+'-01T00:00:00Z').toLocaleDateString('ru-RU',{month:'short',year:'numeric',timeZone:'UTC'});}
   function dateLabel(d){return d.split('-').reverse().join('.');}
-  function format(value,metric){if(value===null||!Number.isFinite(value))return '—';return ['c1','leadConversion','payingConversion'].includes(metric)?(value*100).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%':value.toLocaleString('ru-RU',{maximumFractionDigits:metric==='avgPrice'||metric==='revenue'?2:0})+(metric==='avgPrice'||metric==='revenue'?' ₽':'');}
+  function format(value,metric){if(value===null||!Number.isFinite(value))return '—';return ['leadToPayingConversion','leadConversion','payingConversion'].includes(metric)?(value*100).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%':value.toLocaleString('ru-RU',{maximumFractionDigits:metric==='avgPrice'||metric==='revenue'?2:0})+(metric==='avgPrice'||metric==='revenue'?' ₽':'');}
   function escape(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function validMonth(m){return /^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');}
   function bounds(){var keys=Object.keys(data.months).sort(),lo=keys[0],hi=keys[keys.length-1];if(!validMonth(state.to))state.to=hi;state.to=state.to<lo?lo:state.to>hi?hi:state.to;if(!validMonth(state.from))state.from=model.addMonths(state.to,-11);state.from=state.from<lo?lo:state.from>state.to?state.to:state.from;
@@ -31,7 +31,7 @@
   }
   function refreshChartUsers(force){if(state.step==='day'&&detailMonth)loadDays(force);else if(state.step==='month')loadUsers(force);else loadChartUsers(force);}
   function leadPeriod(p){return p.leadsPartial?'Лиды за '+dateLabel(p.leadsFrom)+'–'+dateLabel(p.leadsTo):'';}
-  function cells(p){return metrics.map(function(m){var id=m.id;return '<td data-metric="'+id+'"'+(['users','buyers','avgPrice'].includes(id)?' class="pm-group-start"':'')+(id==='c1'?' title="Новые покупатели: '+format(p.newBuyers,'buyers')+'"':id==='leads'&&p.leads!==null?' title="'+leadPeriod(p)+(p.leadsPartial?'. ':'')+'Лиды CRM: '+format(p.crmLeads,'leads')+' + корзины: '+format(p.baskets,'leads')+'"':id==='leadConversion'&&p.leadsPartial?' title="Конверсия недоступна: лиды и пользователи за разные периоды"':'')+'>'+format(p[id],id)+(id==='leads'&&p.leadsPartial?'<small>'+dateLabel(p.leadsFrom)+'–'+dateLabel(p.leadsTo)+'</small>':'')+'</td>';}).join('');}
+  function cells(p){return metrics.map(function(m){var id=m.id;return '<td data-metric="'+id+'"'+(['users','buyers','avgPrice'].includes(id)?' class="pm-group-start"':'')+(id==='leads'&&p.leads!==null?' title="'+leadPeriod(p)+(p.leadsPartial?'. ':'')+'Лиды CRM: '+format(p.crmLeads,'leads')+' + корзины: '+format(p.baskets,'leads')+'"':(id==='leadConversion'||id==='leadToPayingConversion')&&p.leadsPartial?' title="Конверсия недоступна: лиды покрывают не весь период строки"':'')+'>'+format(p[id],id)+(id==='leads'&&p.leadsPartial?'<small>'+dateLabel(p.leadsFrom)+'–'+dateLabel(p.leadsTo)+'</small>':'')+'</td>';}).join('');}
   function revealMonthDays(){
     var row=root.querySelector('.pm-month-open'),wrap=row&&row.closest('.pm-table-wrap');if(!wrap)return;
     var left=wrap.scrollLeft;
@@ -67,7 +67,7 @@
     $('pmCoverage').hidden=false;
     $('pmCoverage').textContent=leadLoading?'Загружаю лиды и корзины…':leadError?'Лиды недоступны: '+leadError:leadData?'Лиды = CRM без активаций, спама, дублей и партнёров + все корзины по дате создания. Снимок '+dateLabel(leadData.latestCreated)+' · доступны по '+dateLabel(leadData.coverageEnd)+'. Неполный итог показан с датами; конверсия — только за одинаковый период. За дни вне выгрузки — прочерк.':'Лиды CRM ещё не загружены.';
     var activeReport=detailMonth?dayReport:report,activeLoading=detailMonth?dayLoading:loading,activeError=detailMonth?dayError:error;
-    $('pmMetrikaStatus').textContent=activeLoading?'Загружаю пользователей из Яндекс.Метрики…':activeError?'Пользователи и конверсии недоступны: '+activeError:activeReport?'Метрика: уникальные посетители '+(detailMonth?'каждого дня':'каждого месяца')+' · обновлено '+new Date(activeReport.generated_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Пользователи и конверсии загружаются отдельно от заказов.';
+    $('pmMetrikaStatus').textContent=activeLoading?'Загружаю пользователей из Яндекс.Метрики…':activeError?'Пользователи и конверсии от аудитории недоступны: '+activeError:activeReport?'Метрика: уникальные посетители '+(detailMonth?'каждого дня':'каждого месяца')+' · обновлено '+new Date(activeReport.generated_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Пользователи и конверсии загружаются отдельно от заказов.';
     $('pmRetry').hidden=!activeError;chart();
     var extra=state.step==='week'||state.step==='day'&&!detailMonth;
     $('pmChartStatus').hidden=!extra;
