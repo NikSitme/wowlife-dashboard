@@ -27,7 +27,23 @@
       })
     });
   }
-  var api = {withCreators:withCreators};
+  function channelPayroll(month){
+    var m=withCreators(month), groups=m.personnel_breakdown, revenues=m.revenue_breakdown;
+    if(!Array.isArray(groups)||!Array.isArray(revenues)||!Number.isFinite(m.personnel_total))return null;
+    function sum(names,items){return items.reduce(function(total,item){return total+(names.indexOf(item.name)>=0?Number(item.value)||0:0);},0);}
+    function money(value){return Math.round((value+Number.EPSILON)*100)/100;}
+    var care=sum(['ФОТ ОП','Отдел активации'],groups),admins=sum(['ФОТ ОЗ:'],groups);
+    var manager=sum(['Отдел м-плейсов'],groups),total=money(m.personnel_total);
+    // Office administrators are a separate group, never added to care a second time.
+    var careShare=money(care/2),adminShare=money(admins/2),marketplace=money(manager+careShare+adminShare);
+    var site=money(total-marketplace);
+    var siteRevenue=money(sum(['Wowlife МСК выручка','Wowlife СПБ Выручка'],revenues));
+    var marketplaceRevenue=money(sum(['Выручка ВБ  СПБ','Выручка ВБ  МСК','Выручка ОЗОН СПБ','Выручка ОЗОН МСК','Выручка ЯМ СПБ','Выручка ЯМ МСК','Выручка Flowwow_СПБ','Выручка Flowwow_МСК'],revenues));
+    return {totalPayroll:total,carePayroll:care,adminPayroll:admins,managerPayroll:manager,careShare:careShare,adminShare:adminShare,
+      site:{payroll:site,revenue:siteRevenue,ratio:siteRevenue>0?site/siteRevenue:null},
+      marketplaces:{payroll:marketplace,revenue:marketplaceRevenue,ratio:marketplaceRevenue>0?marketplace/marketplaceRevenue:null}};
+  }
+  var api = {withCreators:withCreators,channelPayroll:channelPayroll};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.OpiuPayroll = api;
 })(typeof window === 'object' ? window : globalThis);
