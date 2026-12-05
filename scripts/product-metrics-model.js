@@ -3,6 +3,7 @@
   function end(ym){return new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7),0)).toISOString().slice(0,10);}
   function add(ym,n){return new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7)-1+n,1)).toISOString().slice(0,7);}
   function weekStart(date){return sales.shift(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7));}
+  var ordersBySnapshot=new WeakMap();
   // Fixed lower bounds in rubles. Orders at a boundary belong to the higher band.
   var paymentLimits=[2000,4000,6000,8000,10000,20000];
   var paymentBandVersion=1;
@@ -55,20 +56,23 @@
     rows.slice(1).forEach(function(r){if(!r)return;var id=String(r[di]||'').trim();if(!id||seen.has(id)||r[si]!=='Сделка успешна'||!sales.isoDate(r[ti]))return;seen.add(id);contacts.set(id,String(r[ci]||'').trim());});
     return sales.successful(rows).filter(function(r){return r.source==='Сайт'&&r.date<=through;}).map(function(r){return Object.assign({contact:contacts.get(r.id)},r);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   }
+  function buyerKey(row){return row.contact?'contact:'+row.contact:'order:'+row.id;}
   function rangeStats(rows,from,to){
     if(!sales.isoDate(from)||!sales.isoDate(to)||from>to)throw Error('Product metrics: invalid range');
     var paid=websiteHistory(rows,to).filter(function(r){return r.date>=from&&sales.isPaidOrder(r);}),buyers=new Set(),cents=0;
-    paid.forEach(function(r){buyers.add(r.contact?'contact:'+r.contact:'order:'+r.id);cents+=Math.round(r.revenue*100);});
+    paid.forEach(function(r){buyers.add(buyerKey(r));cents+=Math.round(r.revenue*100);});
     return {buyers:buyers.size,payments:paid.length,revenue:cents/100};
   }
   function fromRows(rows,through,generatedAt){
     if(!sales.isoDate(through))throw Error('Product metrics: invalid cutoff');
     var all=websiteHistory(rows,through);
     if(!all.length)throw Error('Product metrics: no website history');
-    var first=new Map(),groups={},daily={},paymentDays={};
+    var first=new Map(),groups={},daily={},paymentDays={},ordersByDay=new Map();
     var paid=all.filter(sales.isPaidOrder);
     paid.forEach(function(r){var contact=r.contact,ym=r.date.slice(0,7);if(contact&&!first.has(contact))first.set(contact,r.date);
       var cents=Math.round(r.revenue*100);
+      if(!ordersByDay.has(r.date))ordersByDay.set(r.date,[]);
+      ordersByDay.get(r.date).push({buyer:buyerKey(r),first:contact?first.get(contact):r.date,cents:cents});
       var distribution=paymentDays[r.date]||(paymentDays[r.date]=emptyPaymentBands());
       var band=distribution[paymentBand(cents)];
       band[0]++;
@@ -100,7 +104,10 @@
       keys.forEach(function(key){var g=weekGroups[key];g.payments++;g.cents+=Math.round(r.revenue*100);if(r.contact){g.contacts.add(r.contact);if(first.get(r.contact)>=g.from&&first.get(r.contact)<=g.to)g.newContacts.add(r.contact);}else g.missingContacts++;});
     });
     Object.keys(weekGroups).forEach(function(key){var g=weekGroups[key],amount=g.cents/100;weeks[key]={from:g.from,to:g.to,buyers:g.contacts.size+g.missingContacts,newBuyers:g.newContacts.size+g.missingContacts,payments:g.payments,revenue:amount,avgPrice:g.payments?amount/g.payments:null};});
-    return {version:4,days:days,weeks:weeks,orderMetric:sales.ORDER_METRIC,scope:'website-direct',sourceStart:sourceStart,sourceEnd:sourceEnd,through:through,generated_at:generatedAt||new Date().toISOString(),months:months,paymentDistribution:{version:paymentBandVersion,days:paymentDays}};
+    var snapshot={version:4,days:days,weeks:weeks,orderMetric:sales.ORDER_METRIC,scope:'website-direct',sourceStart:sourceStart,sourceEnd:sourceEnd,through:through,generated_at:generatedAt||new Date().toISOString(),months:months,paymentDistribution:{version:paymentBandVersion,days:paymentDays}};
+    // Keep the index for exact clipped ranges in memory. Serialized snapshots contain aggregates only.
+    ordersBySnapshot.set(snapshot,ordersByDay);
+    return snapshot;
   }
   function valid(data){return !!data&&(data.version===3||data.version===4)&&data.orderMetric===sales.ORDER_METRIC&&data.scope==='website-direct'&&!!data.months&&sales.isoDate(data.sourceStart)&&sales.isoDate(data.sourceEnd);}
   // Same Adesk site series as the finance chart; never substitute CRM money.
@@ -138,6 +145,30 @@
     }
     return points;
   }
+  function clippedOrderStats(data,from,to){
+    var ordersByDay=ordersBySnapshot.get(data),buyers=new Set(),newBuyers=new Set(),payments=0,cents=0;
+    for(var date=from;date<=to;date=sales.shift(date,1)){
+      if(ordersByDay){
+        (ordersByDay.get(date)||[]).forEach(function(order){
+          buyers.add(order.buyer);
+          if(order.first>=from)newBuyers.add(order.buyer);
+          payments++;
+          cents+=order.cents;
+        });
+      }else{
+        var day=data.days&&data.days[date];
+        if(!day)return {buyers:null,newBuyers:null,payments:null,revenue:null,avgPrice:null};
+        payments+=day.payments;
+        cents+=Math.round(day.revenue*100);
+      }
+    }
+    var revenue=cents/100,dailyPoint=from===to&&data.days&&data.days[from];
+    return {
+      buyers:ordersByDay?buyers.size:dailyPoint?dailyPoint.buyers:payments?null:0,
+      newBuyers:ordersByDay?newBuyers.size:dailyPoint?dailyPoint.newBuyers:payments?null:0,
+      payments:payments,revenue:revenue,avgPrice:payments?revenue/payments:null
+    };
+  }
   function rangeSeries(data,from,to,step,report){
     if(!valid(data)||!sales.isoDate(from)||!sales.isoDate(to)||from>to||!['day','week','month'].includes(step))return[];
     from=from<data.sourceStart?data.sourceStart:from;to=to>data.sourceEnd?data.sourceEnd:to;
@@ -147,7 +178,7 @@
       (report.points||[]).forEach(function(p){if(Number.isSafeInteger(p.users)&&p.users>=0)audience.set(p.from+'|'+p.to,p.users);});
     return timelineModel.buckets(from,to,step).map(function(b){
       var key=b.from+'|'+b.to,stats=step==='month'?data.months[b.from.slice(0,7)]:step==='day'?data.days&&data.days[b.from]:data.weeks&&data.weeks[key];
-      if(!stats||stats.from!==b.from||stats.to!==b.to)stats={buyers:null,newBuyers:null,payments:null,revenue:null,avgPrice:null};
+      if(!stats||stats.from!==b.from||stats.to!==b.to)stats=clippedOrderStats(data,b.from,b.to);
       var users=audience.has(key)?audience.get(key):null;
       return Object.assign({},stats,b,{month:b.from.slice(0,7),date:step==='day'?b.from:null,step:step,users:users,c1:users>0&&Number.isFinite(stats.newBuyers)?stats.newBuyers/users:null});
     });
