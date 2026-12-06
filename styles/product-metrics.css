@@ -11,6 +11,7 @@
 .pm-table-wrap{max-height:580px;overflow:auto;scrollbar-gutter:stable}
 .pm-table{table-layout:fixed;min-width:1192px;font-size:12px}
 .pm-table .pm-col-period{width:112px}.pm-table .pm-col-count{width:86px}
+.pm-table .pm-col-period+.pm-col-count{width:100px}
 .pm-table .pm-col-traffic{width:96px}
 .pm-table .pm-col-rate{width:92px}.pm-table .pm-col-price{width:104px}.pm-table .pm-col-revenue{width:128px}
 .pm-table th,.pm-table td{padding:7px 10px}
