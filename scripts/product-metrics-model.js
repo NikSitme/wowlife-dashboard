@@ -178,15 +178,17 @@
     if(from>to)return[];
     var audience=new Map();
     if(report&&report.version===1&&report.metric==='ym:s:users'&&report.step===step)
-      (report.points||[]).forEach(function(p){if(Number.isSafeInteger(p.users)&&p.users>=0)audience.set(p.from+'|'+p.to,p.users);});
+      (report.points||[]).forEach(function(p){if(Number.isSafeInteger(p.users)&&p.users>=0)audience.set(p.from+'|'+p.to,p);});
     return timelineModel.buckets(from,to,step).map(function(b){
       var key=b.from+'|'+b.to,lastPurchaseDate=b.to<data.sourceEnd?b.to:data.sourceEnd;
       var stats=step==='month'?data.months[b.from.slice(0,7)]:step==='day'?data.days&&data.days[b.from]:data.weeks&&data.weeks[b.from+'|'+lastPurchaseDate];
       if(b.from>lastPurchaseDate)stats={buyers:null,newBuyers:null,payments:null,revenue:null,avgPrice:null,medianPrice:null};
       else if(!stats||stats.from!==b.from||stats.to!==lastPurchaseDate)stats=clippedOrderStats(data,b.from,lastPurchaseDate);
       if(lastPurchaseDate<b.to&&stats.payments!==null)stats=Object.assign({},stats,{purchasesPartial:true,purchasesFrom:b.from,purchasesTo:lastPurchaseDate});
-      var users=audience.has(key)?audience.get(key):null;
-      return Object.assign({},stats,b,{month:b.from.slice(0,7),date:step==='day'?b.from:null,step:step,users:users,c1:users>0&&Number.isFinite(stats.newBuyers)?stats.newBuyers/users:null});
+      var visitors=audience.get(key),users=visitors?visitors.users:null;
+      return Object.assign({},stats,b,{month:b.from.slice(0,7),date:step==='day'?b.from:null,step:step,users:users,
+        organicUsers:visitors?.organicUsers??null,advertisingUsers:visitors?.advertisingUsers??null,
+        c1:users>0&&Number.isFinite(stats.newBuyers)?stats.newBuyers/users:null});
     });
   }
   return {withAdeskRevenue:withAdeskRevenue,withConversions:withConversions,rangeSeries:rangeSeries,rangeStats:rangeStats,dailySeries:dailySeries,fromRows:fromRows,valid:valid,series:series,monthEnd:end,addMonths:add,

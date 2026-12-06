@@ -19,6 +19,13 @@ summed from daily users. Arbitrary start/end dates, including clipped weeks,
 months and years, are requested exactly. Sampling is rejected. No future zeros
 are fabricated. Errors return a short code, never upstream diagnostics.
 
+The product table requests `traffic=1` for its monthly and daily rows. The
+same fixed counter and dates are used with the Metrics API traffic-source
+dimension and last-visit attribution. Only the search (`organic`) and ads
+(`ad`) rows are returned as `organicUsers` and `advertisingUsers`. A visitor
+can occur in both rows. A missing or incompatible source row stays blank.
+Source-query failures leave the total audience available.
+
 Responses are cached for 10 minutes in a bounded server memory cache, with
 deduplication of in-flight requests; browser responses are cached for 5 minutes.
 CORS permits the dashboard origin and loopback preview. There are no write

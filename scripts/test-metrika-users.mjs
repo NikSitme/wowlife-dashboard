@@ -49,4 +49,48 @@ await assert.rejects(()=>retry(opts));await retry(opts);assert.equal(retryCalls,
 const monthReport={...report,step:'month',points:[{from:'2026-11-05',to:'2026-11-17',users:14111}]};
 assert.deepEqual(aligned([{from:'2026-11-05',to:'2026-11-30'}],monthReport),[14111]);
 assert.notEqual(monthReport.points[0].users,4040+8264+2464);
+
+const sourceRows=[
+  {dimensions:[{id:'ad'}],metrics:[[3100,6000,2000]]},
+  {dimensions:[{id:'organic'}],metrics:[[2600,4700,1600]]},
+];
+let sourceCalls=0,includeAds=true;
+const trafficHandler=createHandler({token:'test-only',now:fixed,fetcher:async input=>{
+  const params=new URL(input).searchParams;
+  if(!params.has('dimensions'))return Response.json(source);
+  sourceCalls++;
+  assert.equal(params.get('dimensions'),'ym:s:<attribution>TrafficSource');
+  assert.equal(params.get('attribution'),'last');
+  assert.deepEqual(JSON.parse(params.get('row_ids')),[['organic'],['ad']]);
+  assert.equal(params.get('metrics'),'ym:s:users');
+  return Response.json({...source,data:includeAds?sourceRows:sourceRows.slice(1)});
+}});
+const trafficRequest=(query='from=2026-11-05&to=2026-11-30&step=week&traffic=1')=>new Request(url(query));
+const segmented=await(await trafficHandler(trafficRequest())).json();
+assert.equal(segmented.trafficStatus,'complete');
+assert.deepEqual(segmented.points[0],{from:'2026-11-05',to:'2026-11-08',users:4040,organicUsers:2600,advertisingUsers:3100},'Source audiences can overlap');
+await trafficHandler(trafficRequest());
+assert.equal(sourceCalls,1,'Source report has its own cache');
+assert.equal((await(await trafficHandler(request())).json()).points[0].organicUsers,undefined,'Legacy response is unchanged');
+includeAds=false;
+const partial=await(await trafficHandler(trafficRequest('from=2026-11-05&to=2026-11-29&step=week&traffic=1'))).json();
+assert.equal(partial.trafficStatus,'partial');
+assert.equal(partial.points[0].advertisingUsers,undefined,'An absent source row is never a zero');
+assert.equal(partial.points[0].organicUsers,2600);
+assert.equal((await trafficHandler(trafficRequest('from=2026-11-05&to=2026-11-30&step=week&traffic=ad'))).status,400);
+for(const bad of [null,{...source,sampled:true,data:sourceRows},{...source,data:[{...sourceRows[0],metrics:[[3100]]}]}]){
+  const unreliable=createHandler({token:'test-only',now:fixed,fetcher:async input=>{
+    if(!new URL(input).searchParams.has('dimensions')) return Response.json(source);
+    return bad?Response.json(bad):new Response(null,{status:502});
+  }});
+  const validTotal=await(await unreliable(trafficRequest())).json();
+  assert.equal(validTotal.trafficStatus,'unavailable');
+  assert.deepEqual(validTotal.points,report.points,'Source issues cannot break overall audience');
+}
+const readTraffic=client(async input=>{
+  const params=new URL(input).searchParams;
+  return Response.json(params.has('traffic')?segmented:report);
+});
+assert.equal((await readTraffic(opts)).trafficStatus,undefined);
+assert.equal((await readTraffic({...opts,traffic:true})).trafficStatus,'complete');
 console.log('PASS Metrika: exact unique aggregation and clipped buckets, Moscow yesterday, future/missing/zero values, read-only counter, CORS, secret isolation, server/client caching, failure/retry and response validation.');

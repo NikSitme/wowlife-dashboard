@@ -18,11 +18,16 @@
   function client(fetcher){
     var cache=new Map();
     return function(options){
-      var query=new URLSearchParams({from:options.from,to:options.to,step:options.step}).toString();
+      var params=new URLSearchParams({from:options.from,to:options.to,step:options.step});
+      if(options.traffic)params.set('traffic','1');
+      var query=params.toString();
       var existing=cache.get(query);
       if(existing&&Date.now()-existing.at<300000)return existing.promise;
       var promise=fetcher(ENDPOINT+'?'+query,{headers:{apikey:KEY}}).then(function(r){if(!r.ok)throw new Error('Метрика недоступна');return r.json();}).then(function(report){
         if(report.version!==1||report.metric!=='ym:s:users'||report.from!==options.from||report.to!==options.to||report.step!==options.step||!Array.isArray(report.points))throw new Error('Неверный ответ Метрики');
+        return report;
+      }).then(function(report){
+        if(report.trafficStatus==='unavailable')cache.delete(query);
         return report;
       }).catch(function(e){cache.delete(query);throw e;});
       if(cache.size>=30)cache.delete(cache.keys().next().value);

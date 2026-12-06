@@ -4,6 +4,7 @@
   var model=window.ProductMetrics,sales=window.SalesAnalytics,data=null,report=null,started=false,loading=false,requestId=0,reportKey='',error='',storageKey='wowlife-product-metrics-v1';
   var metrics=[{id:'users',label:'Пользователи',unit:'count',color:'#2871d9'},{id:'leads',label:'Лиды',unit:'count',color:'#6256bd'},{id:'leadConversion',label:'В лида',unit:'percent',color:'#007f86'},{id:'buyers',label:'Платящие',unit:'count',color:'#d43b3b'},{id:'payingConversion',label:'В платящего',unit:'percent',color:'#b35c00'},{id:'leadToPayingConversion',label:'Из лида в платящего',unit:'percent',color:'#e05f83'},{id:'payments',label:'Заказы',unit:'count',color:'#16a085'},{id:'avgPrice',label:'Средний чек',unit:'money',color:'#ad6bc7'},{id:'revenue',label:'Выручка',unit:'money',color:'#d49a24'}];
   var tableMetrics=metrics.map(function(metric){return metric.id;});
+  tableMetrics.splice(1,0,'organicUsers','advertisingUsers');
   tableMetrics.splice(tableMetrics.indexOf('avgPrice')+1,0,'medianPrice');
   var leadData=null,leadError='',leadLoading=false,leadRequest=null;
   var revenueData=null,revenueLive=false,revenueError='';
@@ -125,7 +126,7 @@
     if(!data||!detailMonth)return;
     var m=monthRange(detailMonth),key=m.from+'|'+m.to;
     if(!force&&key===dayReportKey)return;dayReportKey=key;dayReport=null;dayError='';dayLoading=true;var id=++dayRequestId;draw();
-    getReport({from:m.from,to:m.to,step:'day'}).then(function(r){if(id!==dayRequestId)return;if(r.sampled)throw Error('ответ получен с семплированием');dayReport=r;}).catch(function(e){if(id===dayRequestId)dayError=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===dayRequestId){dayLoading=false;draw();}});
+    getReport({from:m.from,to:m.to,step:'day',traffic:true}).then(function(r){if(id!==dayRequestId)return;if(r.sampled)throw Error('ответ получен с семплированием');dayReport=r;}).catch(function(e){if(id===dayRequestId)dayError=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===dayRequestId){dayLoading=false;draw();}});
   }
   function withLeads(list){return list.map(function(p){var available=leadData?window.LeadMetrics.availableRangeStats(leadData,p.from,p.to):null,value=available&&available.counts;return model.withConversions(Object.assign({},p,{leads:value?value.leads:null,crmLeads:value?value.crmLeads:null,baskets:value?value.baskets:null,leadsFrom:available?available.from:null,leadsTo:available?available.to:null,leadsPartial:!!(available&&available.partial)}));});}
   function productSeries(range,step,audience){
@@ -147,7 +148,10 @@
     $('pmCoverage').textContent=leadLoading?'Загружаю лиды и корзины…':leadError?'Лиды недоступны: '+leadError:leadData?'Лиды = CRM без активаций, спама, дублей и партнёров + все корзины по дате создания. Снимок '+dateLabel(leadData.latestCreated)+' · доступны по '+dateLabel(leadData.coverageEnd)+'. Неполный итог показан с датами; конверсия — только за одинаковый период. За дни вне выгрузки — прочерк.':'Лиды CRM ещё не загружены.';
     var activeReport=detailMonth?dayReport:report,activeLoading=detailMonth?dayLoading:loading,activeError=detailMonth?dayError:error;
     $('pmMetrikaStatus').textContent=activeLoading?'Загружаю пользователей из Яндекс.Метрики…':activeError?'Пользователи и конверсии от аудитории недоступны: '+activeError:activeReport?'Метрика: уникальные посетители '+(detailMonth?'каждого дня':'каждого месяца')+' · обновлено '+new Date(activeReport.generated_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'Пользователи и конверсии загружаются отдельно от заказов.';
-    $('pmRetry').hidden=!activeError;drawChart();
+    var sourcesUnavailable=activeReport&&(!activeReport.trafficStatus||activeReport.trafficStatus==='unavailable');
+    if(sourcesUnavailable)$('pmMetrikaStatus').textContent+=' Источники трафика временно недоступны.';
+    if(activeReport&&activeReport.trafficStatus==='partial')$('pmMetrikaStatus').textContent+=' За интервалы без данных по источнику — прочерк.';
+    $('pmRetry').hidden=!activeError&&!sourcesUnavailable;drawChart();
   }
   function drawChart(){
     if(!data)return;
@@ -202,7 +206,7 @@
   function loadUsers(force){
     if(!data)return;var range=tableRange(),from=range.from,to=range.to,key=from+'|'+to;
     if(!force&&key===reportKey)return;reportKey=key;report=null;error='';loading=true;var id=++requestId;draw();
-    getReport({from:from,to:to,step:'month'}).then(function(r){if(id!==requestId)return;if(r.sampled)throw Error('ответ получен с семплированием');report=r;}).catch(function(e){if(id===requestId)error=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===requestId){loading=false;draw();}});
+    getReport({from:from,to:to,step:'month',traffic:true}).then(function(r){if(id!==requestId)return;if(r.sampled)throw Error('ответ получен с семплированием');report=r;}).catch(function(e){if(id===requestId)error=e.name==='AbortError'?'истекло время ожидания':e.message;}).finally(function(){if(id===requestId){loading=false;draw();}});
   }
   function accept(d){if(!model.valid(d))return;if(data&&(d.sourceEnd<data.sourceEnd||d.sourceEnd===data.sourceEnd&&String(d.generated_at)<String(data.generated_at)&&!(d.days&&!data.days)))return;data=d;if(window.PaymentDistributionUI)window.PaymentDistributionUI.setData(d);if(!root.closest('[data-panel]').hidden){draw();if(started){loadUsers(false);if(detailMonth)loadDays(false);loadChartUsers(false);}}}
   function acceptRevenue(next,live){
