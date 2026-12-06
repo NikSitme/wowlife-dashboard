@@ -121,8 +121,8 @@
   }
   function withConversions(point){
     function ratio(n){return Number.isFinite(point.users)&&point.users>0&&Number.isFinite(n)&&n>=0?n/point.users:null;}
-    var leadToPaying=!point.leadsPartial&&Number.isFinite(point.leads)&&point.leads>0&&Number.isFinite(point.buyers)&&point.buyers>=0?point.buyers/point.leads:null;
-    return Object.assign({},point,{leadConversion:point.leadsPartial?null:ratio(point.leads),payingConversion:ratio(point.buyers),leadToPayingConversion:leadToPaying});
+    var leadToPaying=!point.purchasesPartial&&!point.leadsPartial&&Number.isFinite(point.leads)&&point.leads>0&&Number.isFinite(point.buyers)&&point.buyers>=0?point.buyers/point.leads:null;
+    return Object.assign({},point,{leadConversion:point.leadsPartial?null:ratio(point.leads),payingConversion:point.purchasesPartial?null:ratio(point.buyers),leadToPayingConversion:leadToPaying});
   }
   function series(data,start,finish,report){
     if(!valid(data))return[];
@@ -146,7 +146,7 @@
     return points;
   }
   function clippedOrderStats(data,from,to){
-    var ordersByDay=ordersBySnapshot.get(data),buyers=new Set(),newBuyers=new Set(),payments=0,cents=0;
+    var ordersByDay=ordersBySnapshot.get(data),buyers=new Set(),newBuyers=new Set(),amounts=[],payments=0,cents=0;
     for(var date=from;date<=to;date=sales.shift(date,1)){
       if(ordersByDay){
         (ordersByDay.get(date)||[]).forEach(function(order){
@@ -154,6 +154,7 @@
           if(order.first>=from)newBuyers.add(order.buyer);
           payments++;
           cents+=order.cents;
+          amounts.push(order.cents);
         });
       }else{
         var day=data.days&&data.days[date];
@@ -166,19 +167,24 @@
     return {
       buyers:ordersByDay?buyers.size:dailyPoint?dailyPoint.buyers:payments?null:0,
       newBuyers:ordersByDay?newBuyers.size:dailyPoint?dailyPoint.newBuyers:payments?null:0,
-      payments:payments,revenue:revenue,avgPrice:payments?revenue/payments:null
+      payments:payments,revenue:revenue,avgPrice:payments?revenue/payments:null,
+      medianPrice:ordersByDay?medianPrice(amounts):dailyPoint?dailyPoint.medianPrice:null
     };
   }
-  function rangeSeries(data,from,to,step,report){
+  function rangeSeries(data,from,to,step,report,includeUncovered){
     if(!valid(data)||!sales.isoDate(from)||!sales.isoDate(to)||from>to||!['day','week','month'].includes(step))return[];
-    from=from<data.sourceStart?data.sourceStart:from;to=to>data.sourceEnd?data.sourceEnd:to;
+    from=from<data.sourceStart?data.sourceStart:from;
+    if(!includeUncovered&&to>data.sourceEnd)to=data.sourceEnd;
     if(from>to)return[];
     var audience=new Map();
     if(report&&report.version===1&&report.metric==='ym:s:users'&&report.step===step)
       (report.points||[]).forEach(function(p){if(Number.isSafeInteger(p.users)&&p.users>=0)audience.set(p.from+'|'+p.to,p.users);});
     return timelineModel.buckets(from,to,step).map(function(b){
-      var key=b.from+'|'+b.to,stats=step==='month'?data.months[b.from.slice(0,7)]:step==='day'?data.days&&data.days[b.from]:data.weeks&&data.weeks[key];
-      if(!stats||stats.from!==b.from||stats.to!==b.to)stats=clippedOrderStats(data,b.from,b.to);
+      var key=b.from+'|'+b.to,lastPurchaseDate=b.to<data.sourceEnd?b.to:data.sourceEnd;
+      var stats=step==='month'?data.months[b.from.slice(0,7)]:step==='day'?data.days&&data.days[b.from]:data.weeks&&data.weeks[b.from+'|'+lastPurchaseDate];
+      if(b.from>lastPurchaseDate)stats={buyers:null,newBuyers:null,payments:null,revenue:null,avgPrice:null,medianPrice:null};
+      else if(!stats||stats.from!==b.from||stats.to!==lastPurchaseDate)stats=clippedOrderStats(data,b.from,lastPurchaseDate);
+      if(lastPurchaseDate<b.to&&stats.payments!==null)stats=Object.assign({},stats,{purchasesPartial:true,purchasesFrom:b.from,purchasesTo:lastPurchaseDate});
       var users=audience.has(key)?audience.get(key):null;
       return Object.assign({},stats,b,{month:b.from.slice(0,7),date:step==='day'?b.from:null,step:step,users:users,c1:users>0&&Number.isFinite(stats.newBuyers)?stats.newBuyers/users:null});
     });
