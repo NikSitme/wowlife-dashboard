@@ -11,13 +11,18 @@ export function moscowToday(now = new Date()) {
 }
 export function optionsFromUrl(url, today) {
   const from = url.searchParams.get('from'), to = url.searchParams.get('to'), step = url.searchParams.get('step');
-  if (!iso(from) || !iso(to) || from > to || from < '2024-01-01' || (Date.parse(to)-Date.parse(from))/DAY > 3660 || !['day','week','month','year'].includes(step)) return null;
+  if (!iso(from) || !iso(to) || from > to || from < '2024-01-01' || (Date.parse(to)-Date.parse(from))/DAY > 3660 || !['day','week','month','year','period'].includes(step)) return null;
   const traffic = url.searchParams.get('traffic');
-  if (traffic !== null && traffic !== '1') return null;
+  if (traffic !== null && (traffic !== '1' || step === 'period')) return null;
   return {from, to, step, through: to < day(today,-1) ? to : day(today,-1), ...(traffic === '1' ? {traffic:true} : {})};
 }
 export function parseReport(report, options, generatedAt) {
   if (report.sampled || report.sample_share !== undefined && report.sample_share < 1) throw new Error('sampled');
+  if (options.step === 'period') {
+    const users = report.totals?.[0];
+    if (report.sampled !== false || !Number.isSafeInteger(users) || users < 0) throw new Error('invalid_report');
+    return {version:1,counter:COUNTER,metric:'ym:s:users',timezone:'Europe/Moscow',scope:'website',step:options.step,from:options.from,to:options.to,through:options.through,generated_at:generatedAt,sampled:false,points:[{from:options.from,to:options.through,users}]};
+  }
   const intervals = report.time_intervals, values = report.totals?.[0];
   if (!Array.isArray(intervals) || !Array.isArray(values) || intervals.length !== values.length) throw new Error('invalid_report');
   let last = '';
@@ -74,9 +79,11 @@ export function createHandler({token,fetcher=fetch,now=()=>new Date()}) {
     if (!pending.has(key)) {
       if (pending.size >= 3) return json({error:'busy'},429);
       pending.set(key,(async()=>{
-        const params = new URLSearchParams({ids:COUNTER,metrics:'ym:s:users',date1:options.from,date2:options.through,group:options.step,accuracy:'full',timezone:'+03:00'});
+        const params = new URLSearchParams({ids:COUNTER,metrics:'ym:s:users',date1:options.from,date2:options.through,accuracy:'full',timezone:'+03:00'});
+        const path = options.step === 'period' ? 'data' : 'data/bytime';
+        if (options.step !== 'period') params.set('group',options.step);
         async function upstream(query,timeout) {
-          const response = await fetcher(`https://api-metrika.yandex.net/stat/v1/data/bytime?${query}`,{headers:{Authorization:`OAuth ${token}`},signal:AbortSignal.timeout(timeout)});
+          const response = await fetcher(`https://api-metrika.yandex.net/stat/v1/${path}?${query}`,{headers:{Authorization:`OAuth ${token}`},signal:AbortSignal.timeout(timeout)});
           if (!response.ok) throw new Error('upstream_unavailable');
           return response.json();
         }

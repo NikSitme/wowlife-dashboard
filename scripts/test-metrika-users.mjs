@@ -93,4 +93,14 @@ const readTraffic=client(async input=>{
 });
 assert.equal((await readTraffic(opts)).trafficStatus,undefined);
 assert.equal((await readTraffic({...opts,traffic:true})).trafficStatus,'complete');
+const period = createHandler({token:'test-only',now:fixed,fetcher:async input=>{
+  const u=new URL(input);
+  assert.equal(u.pathname,'/stat/v1/data');
+  assert.equal(u.searchParams.has('group'),false);
+  return Response.json({sampled:false,sample_share:1,totals:[14111]});
+}});
+const periodUrl=url('from=2026-11-05&to=2026-11-30&step=period');
+const periodReport=await(await period(new Request(periodUrl))).json();
+assert.deepEqual(periodReport.points,[{from:'2026-11-05',to:'2026-11-17',users:14111}]);
+assert.equal((await period(new Request(periodUrl+'&traffic=1'))).status,400);
 console.log('PASS Metrika: exact unique aggregation and clipped buckets, Moscow yesterday, future/missing/zero values, read-only counter, CORS, secret isolation, server/client caching, failure/retry and response validation.');

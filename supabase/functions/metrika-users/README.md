@@ -1,6 +1,6 @@
 # Website audience overlay
 
-`GET /metrika-users?from=YYYY-MM-DD&to=YYYY-MM-DD&step=day|week|month|year`
+`GET /metrika-users?from=YYYY-MM-DD&to=YYYY-MM-DD&step=day|week|month|year|period`
 returns unique users (`ym:s:users`) from counter 32072156 only. The public
 dashboard already exposes aggregate business statistics; this endpoint exposes
 only anonymous website audience numbers, with no customer IDs or source OAuth.
@@ -18,6 +18,9 @@ requested. Users for each bucket are calculated by the Metrika bytime API, not
 summed from daily users. Arbitrary start/end dates, including clipped weeks,
 months and years, are requested exactly. Sampling is rejected. No future zeros
 are fabricated. Errors return a short code, never upstream diagnostics.
+
+`step=period` is also used by the unit economics calculator to get unique
+users for a whole range. It uses the table report with the same date limits.
 
 The product table requests `traffic=1` for its monthly and daily rows. The
 same fixed counter and dates are used with the Metrics API traffic-source
