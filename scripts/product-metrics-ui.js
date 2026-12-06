@@ -84,7 +84,8 @@
       var title=lead?(dates?'Лиды за '+dates+'. ':'')+'Лиды CRM: '+format(p.crmLeads,'leads')+' + корзины: '+format(p.baskets,'leads'):
         purchase?'Покупки CRM за '+dates:
         ((id==='leadConversion'||id==='leadToPayingConversion')&&p.leadsPartial|| (id==='payingConversion'||id==='leadToPayingConversion')&&p.purchasesPartial)?'Конверсия недоступна: источники покрывают разные даты':'';
-      return '<td data-metric="'+id+'"'+(['users','buyers','avgPrice'].includes(id)?' class="pm-group-start"':'')+(title?' title="'+escape(title)+'"':'')+'>'+format(p[id],id)+(dates&&(lead||id==='buyers'||id==='payments')?'<small>'+dates+'</small>':'')+'</td>';
+      var dateNote=dates&&(lead||id==='buyers'||id==='payments')?dates.replace(/\.\d{4}/g,''):'';
+      return '<td data-metric="'+id+'"'+(['users','buyers','avgPrice'].includes(id)?' class="pm-group-start"':'')+(title?' title="'+escape(title)+'"':'')+'>'+format(p[id],id)+(dateNote?'<small>'+dateNote+'</small>':'')+'</td>';
     }).join('');
   }
   function revealMonthDays(){
