@@ -21,6 +21,10 @@
     var year = +s.slice(0,4)-1, prefix = year+s.slice(4,8);
     return prefix+String(Math.min(+s.slice(8,10),+monthEnd(prefix+'01').slice(8,10))).padStart(2,'0');
   }
+  function previousEnd(date,step){
+    var prior=shiftYear(date);
+    return step==='month'&&date===monthEnd(date)?monthEnd(prior):prior;
+  }
   function monthRange(value){
     var date=isoDate(value);if(!date)return null;
     return {from:date.slice(0,7)+'-01',to:monthEnd(date)};
@@ -102,13 +106,12 @@
         if (!c){ prevMissing = comparableMissing = true; return; }
         // The dotted line follows the whole selected range, independently of
         // current-year coverage. Missing current dates remain gaps.
-        var pf = shiftYear(b.from), pt = shiftYear(b.to);
-        if (step === 'month' && b.to === monthEnd(b.to)) pt = monthEnd(pt);
+        var pf = shiftYear(b.from), pt = previousEnd(b.to,step);
         if (leapDay || pf < c.from || pf > c.to) prevMissing = true;
         else {
-          var previousEnd = pt < c.to ? pt : c.to;
-          previousDefined = true; previousPartial = previousPartial || previousEnd < pt;
-          previousEnds.push(previousEnd); previous += sumRange(data,key,pf,previousEnd);
+          var coveredEnd = pt < c.to ? pt : c.to;
+          previousDefined = true; previousPartial = previousPartial || coveredEnd < pt;
+          previousEnds.push(coveredEnd); previous += sumRange(data,key,pf,coveredEnd);
         }
         if (b.from < c.from){ comparableMissing = true; return; }
         if (b.from > c.to) return;
@@ -117,24 +120,24 @@
         current += sumRange(data,key,b.from,end);
         // Keep percentage comparisons on matching available dates per source.
         if (leapDay || pf < c.from){ comparableMissing = true; return; }
-        var comparableEnd = shiftYear(end);
-        if (step === 'month' && end === monthEnd(end)) comparableEnd = monthEnd(comparableEnd);
-        comparable += sumRange(data,key,pf,comparableEnd);
+        comparable += sumRange(data,key,pf,previousEnd(end,step));
       });
       return {from:b.from,to:b.to,current:defined ? Math.round(current*100)/100 : null,previous:previousDefined && !prevMissing ? Math.round(previous*100)/100 : null,comparablePrevious:defined && !comparableMissing ? Math.round(comparable*100)/100 : null,partial:partial,previousPartial:previousPartial,through:ends.sort().pop() || null,previousFrom:shiftYear(b.from),previousThrough:previousEnds.sort().pop() || null};
     });
   }
   function shortDate(s){ return +s.slice(8,10)+' '+MONTHS[+s.slice(5,7)-1]; }
-  function monthSeries(data,options){
-    var range=monthRange(options.from),previousEnd=monthEnd(shiftYear(range.from));
-    var points=series(data,Object.assign({},options,range,{step:'day'}));
-    if(range.to.slice(8)>previousEnd.slice(8))points[points.length-1].noPreviousDay=true;
+  function monthSeries(data,options,cutoff){
+    var range=monthRange(options.from),priorMonthEnd=monthEnd(shiftYear(range.from));
+    var to=cutoff&&cutoff<range.to?cutoff:range.to;
+    var points=series(data,Object.assign({},options,{from:range.from,to:to,step:'day'}));
+    if(to!==range.to)return points;
+    if(range.to.slice(8)>priorMonthEnd.slice(8))points[points.length-1].noPreviousDay=true;
     // A leap day in the prior year gets its own position, without inventing a
     // current-year date or counting February 28 twice.
-    if(previousEnd.slice(8)>range.to.slice(8)){
-      var prior=series(data,Object.assign({},options,{step:'day',from:previousEnd,to:previousEnd}))[0];
-      var covered=keysFor(options.sources,options.city).every(function(key){var c=data.coverage[key];return c&&c.from<=previousEnd&&c.to>=previousEnd;});
-      points.push({from:null,to:null,current:null,previous:covered?prior.current:null,comparablePrevious:null,partial:false,previousPartial:false,through:null,previousFrom:previousEnd,previousThrough:prior.through,noCurrentDay:true,label:shortDate(previousEnd)});
+    if(priorMonthEnd.slice(8)>range.to.slice(8)){
+      var prior=series(data,Object.assign({},options,{step:'day',from:priorMonthEnd,to:priorMonthEnd}))[0];
+      var covered=keysFor(options.sources,options.city).every(function(key){var c=data.coverage[key];return c&&c.from<=priorMonthEnd&&c.to>=priorMonthEnd;});
+      points.push({from:null,to:null,current:null,previous:covered?prior.current:null,comparablePrevious:null,partial:false,previousPartial:false,through:null,previousFrom:priorMonthEnd,previousThrough:prior.through,noCurrentDay:true,label:shortDate(priorMonthEnd)});
     }
     return points;
   }
@@ -142,17 +145,35 @@
     var parts={};new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now || new Date()).forEach(function(p){parts[p.type]=p.value;});
     return parts.year+'-'+parts.month+'-'+parts.day;
   }
+  function completedThrough(today){return addDays(isoDate(today)||moscowDate(),-1);}
+  function chartSeries(data,options,today,detail){
+    var cutoff=completedThrough(today),to=options.to<cutoff?options.to:cutoff;
+    var points=detail?monthSeries(data,options,cutoff):series(data,Object.assign({},options,{to:to}));
+    return points.map(function(p){
+      if(p.noCurrentDay)return p;
+      return Object.assign({},p,{
+        previous:p.comparablePrevious,
+        previousThrough:p.comparablePrevious===null?null:previousEnd(p.through,detail?'day':options.step)
+      });
+    });
+  }
+  function percentChange(current,previous){
+    return current===null||previous===null||previous===0?null:(current/previous-1)*100;
+  }
   function compareThrough(data,options,cutoff){
     var to=options.to<cutoff?options.to:cutoff;
     var points=options.from>to?[]:series(data,Object.assign({},options,{to:to})).filter(function(p){return p.current!==null;});
     var current=points.length?Math.round(points.reduce(function(n,p){return n+p.current;},0)*100)/100:null;
     var previous=points.length&&points.every(function(p){return p.comparablePrevious!==null;})?Math.round(points.reduce(function(n,p){return n+p.comparablePrevious;},0)*100)/100:null;
-    return {current:current,previous:previous,percent:previous===null||previous===0?null:(current/previous-1)*100,through:points.map(function(p){return p.through;}).sort().pop() || null,cutoff:cutoff};
+    return {current:current,previous:previous,percent:percentChange(current,previous),through:points.map(function(p){return p.through;}).sort().pop() || null,cutoff:cutoff};
   }
-  // Summary badge uses completed days; hover explicitly includes the current
-  // Moscow date, comparing the same available dates of each source last year.
-  function comparison(data,options,today){return compareThrough(data,options,addDays(isoDate(today)||moscowDate(),-1));}
-  function hoverComparison(data,options,today){return compareThrough(data,options,isoDate(today)||moscowDate());}
+  function comparison(data,options,today){return compareThrough(data,options,completedThrough(today));}
+  function periodLabel(from,to){
+    var last=shortDate(to)+' '+to.slice(0,4);
+    if(from===to)return last;
+    var first=shortDate(from)+(from.slice(0,4)===to.slice(0,4)?'':' '+from.slice(0,4));
+    return first+' — '+last;
+  }
   function money(n){ return Math.round(n).toLocaleString('ru-RU')+' ₽'; }
   function axis(n){ return Math.abs(n)>=1e6 ? (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн' : Math.abs(n)>=1000 ? (n/1000).toLocaleString('ru-RU',{maximumFractionDigits:0})+' тыс' : Math.round(n).toLocaleString('ru-RU'); }
   function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -289,25 +310,28 @@
       if(window.WowlifeDatePicker)window.WowlifeDatePicker.refresh();
       navigation.hidden=!detailParent&&state.step!=='month';backButton.hidden=!detailParent;
       viewLabel.textContent=detailParent?MONTH_NAMES[+state.from.slice(5,7)-1]+' '+state.from.slice(0,4)+' · по дням':'Нажмите на месяц на графике, чтобы увидеть дни';
-      var selected=keysFor(state.sources,state.city), points=detailParent?monthSeries(data,state):series(data,state), defined=points.filter(function(p){return p.current!==null;});
+      var today=moscowDate(),selected=keysFor(state.sources,state.city);
+      var points=chartSeries(data,state,today,Boolean(detailParent)),compared=comparison(data,state,today);
       if(state.metrika)loadUsers();
       var users=state.metrika&&usersData?window.MetrikaUsers.aligned(points,usersData):points.map(function(){return null;});
       var hasUsers=users.some(function(n){return n!==null;});
       card.querySelector('#rdUsersLegend').hidden=!state.metrika;
       metrikaRetry.hidden=!state.metrika||usersStatus!=='error';
       metrikaStatus.textContent=!state.metrika?'':usersStatus==='loading'?'Загружаю пользователей…':usersStatus==='error'?'Метрика не загрузилась. Выручка показана без изменений.':!hasUsers?'Нет данных Метрики за выбранный период.':'Весь сайт · все города · по '+shortDate(usersData.through)+' '+usersData.through.slice(0,4)+' · завершённые дни';
-      var current=defined.reduce(function(a,p){return a+p.current;},0),compared=comparison(data,state);
-      var names=SOURCES.filter(function(s){return state.sources.includes(s[0]);}).map(function(s){return s[1];}).join(' + ');
-      card.querySelector('#rdTotal').textContent=selected.length ? (defined.length ? money(current) : 'Нет данных текущего периода') : 'Выберите источники';
+      card.querySelector('#rdTotal').textContent=selected.length ? (compared.current!==null ? money(compared.current) : 'Нет данных текущего периода') : 'Выберите источники';
       card.querySelector('#rdDelta').textContent=!selected.length ? '' : !compared.through ? 'Нет данных за завершённые дни для сравнения' : compared.previous===null ? 'Нет сопоставимых данных прошлого года' : (compared.previous===0 ? 'Прошлый год: '+money(compared.previous) : (compared.percent>=0?'+':'')+compared.percent.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% к сопоставимым дням прошлого года')+' · по '+shortDate(compared.through)+' '+compared.through.slice(0,4);
       var captions=[];
-      if(state.sources.includes('site')) captions.push('Сайт без B2B — по '+shortDate(data.coverage.siteMsk.to));
-      if(state.sources.includes('b2b')) captions.push('B2B — по '+shortDate(data.coverage.b2bAll.to));
-      if(state.sources.some(function(s){return ['ozon','wb','ym','flowwow'].includes(s);})) captions.push('Маркеты — по '+shortDate(data.coverage.ozonMsk.to));
-      card.querySelector('#rdCaption').textContent=(names || 'Источники не выбраны')+' · '+captions.join(' · ')+' · пунктир — весь выбранный диапазон годом ранее; процент — по сопоставимым дням, не позднее вчерашнего дня (МСК)';
-      card.querySelector('#rdCurrentLegend').textContent='Текущий период: '+shortDate(state.from)+' '+state.from.slice(0,4)+' — '+shortDate(state.to)+' '+state.to.slice(0,4);
-      var previousTo=detailParent?monthEnd(shiftYear(state.to)):shiftYear(state.to);
-      card.querySelector('#rdPreviousLegend').textContent='Прошлый год: '+shortDate(shiftYear(state.from))+' '+shiftYear(state.from).slice(0,4)+' — '+shortDate(previousTo)+' '+previousTo.slice(0,4);
+      function sourceCaption(name,coverage){
+        var through=[coverage.to,state.to,compared.cutoff].sort()[0];
+        captions.push(name+' — по '+shortDate(through));
+      }
+      if(state.sources.includes('site'))sourceCaption('Сайт без B2B',data.coverage.siteMsk);
+      if(state.sources.includes('b2b'))sourceCaption('B2B',data.coverage.b2bAll);
+      if(state.sources.some(function(s){return ['ozon','wb','ym','flowwow'].includes(s);}))sourceCaption('Маркеты',data.coverage.ozonMsk);
+      card.querySelector('#rdCaption').textContent=captions.concat('Сравнение по сопоставимым дням, по вчера включительно (МСК)').join(' · ');
+      var currentPoints=points.filter(function(p){return p.current!==null;}),priorPoints=points.filter(function(p){return p.previous!==null;});
+      card.querySelector('#rdCurrentLegend').textContent='Текущий период'+(currentPoints.length?': '+periodLabel(currentPoints[0].from,compared.through):'');
+      card.querySelector('#rdPreviousLegend').textContent='Прошлый год'+(priorPoints.length?': '+periodLabel(priorPoints[0].previousFrom,priorPoints[priorPoints.length-1].previousThrough):'');
       hideHover();
       // Hidden tabs report width zero. Wait for the visible layout instead of
       // leaving a fallback-sized SVG until the next network refresh.
@@ -357,9 +381,6 @@
         tip.hidden=true;crosshair.setAttribute('visibility','hidden');
         svgEl.querySelectorAll('.rd-period-label.is-active').forEach(function(label){label.classList.remove('is-active');});
       };
-      function periodLabel(from,to){
-        return from===to ? shortDate(from)+' '+from.slice(0,4) : shortDate(from)+' — '+shortDate(to)+' '+to.slice(0,4)+(from.slice(0,4)!==to.slice(0,4)?' (с '+from.slice(0,4)+')':'');
-      }
       function tipLine(previous){return '<svg class="rd-tip-line" viewBox="0 0 32 14" aria-hidden="true"><path class="'+(previous?'rd-previous':'rd-current')+'" d="M1 7 H31"/></svg>';}
       wrap.querySelectorAll('.rd-hover').forEach(function(zone){
         function show(event){
@@ -372,20 +393,13 @@
           var userDot=crosshair.querySelector('.rd-active-users');userDot.setAttribute('visibility',users[i]===null?'hidden':'visible');
           if(users[i]!==null){userDot.setAttribute('cx',cx);userDot.setAttribute('cy',yu(users[i]));}
           svgEl.querySelectorAll('.rd-period-label').forEach(function(label){label.classList.toggle('is-active',+label.dataset.i===i);});
-          var comparisonOptions=p.from?Object.assign({},state,{from:p.from,to:p.to}):null,periodComparison=comparisonOptions?hoverComparison(data,comparisonOptions):null;
-          var matched=periodComparison&&periodComparison.current!==null;
-          var currentValue=matched?periodComparison.current:p.current,previousValue=matched?periodComparison.previous:p.previous;
-          var currentThrough=matched?periodComparison.through:p.through;
-          var previousThrough=matched?shiftYear(currentThrough):p.previousThrough;
-          if(matched&&state.step==='month'&&currentThrough===monthEnd(currentThrough))previousThrough=monthEnd(previousThrough);
-          var change=periodComparison?periodComparison.percent:null;
+          var change=percentChange(p.current,p.previous);
           var delta=change===null?'':'<span class="rd-tip-delta '+(change>=0?'up':'down')+'">'+(change>0?'+':'')+change.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%</span>';
           tip.innerHTML='<div class="rd-tip-heading"><span>Сопоставимый период</span><span>Выручка</span></div>'+
-            '<div class="rd-tip-row">'+tipLine(false)+'<div class="rd-tip-period"><small>Текущий период</small><span>'+esc(p.noCurrentDay?'Такого дня нет в текущем году':periodLabel(p.from,currentThrough || p.to))+'</span></div><strong>'+(currentValue===null?'нет данных':money(currentValue))+'</strong></div>'+
-            '<div class="rd-tip-row">'+tipLine(true)+'<div class="rd-tip-period"><small>Прошлый год</small><span>'+esc(p.noPreviousDay?'Такого дня нет в прошлом году':periodLabel(p.previousFrom,previousThrough || shiftYear(p.to)))+'</span></div><strong>'+(previousValue===null?'нет данных':money(previousValue))+'</strong></div>'+
+            '<div class="rd-tip-row">'+tipLine(false)+'<div class="rd-tip-period"><small>Текущий период</small><span>'+esc(p.noCurrentDay?'Такого дня нет в текущем году':periodLabel(p.from,p.through || p.to))+'</span></div><strong>'+(p.current===null?'нет данных':money(p.current))+'</strong></div>'+
+            '<div class="rd-tip-row">'+tipLine(true)+'<div class="rd-tip-period"><small>Прошлый год</small><span>'+esc(p.noPreviousDay?'Такого дня нет в прошлом году':periodLabel(p.previousFrom,p.previousThrough || (p.to?previousEnd(p.to,state.step):p.previousFrom)))+'</span></div><strong>'+(p.previous===null?'нет данных':money(p.previous))+'</strong></div>'+
             (users[i]===null?'':'<div class="rd-tip-row"><svg class="rd-tip-line" viewBox="0 0 32 14" aria-hidden="true"><path class="rd-users" d="M1 7 H31"/></svg><div class="rd-tip-period"><small>Пользователи сайта · Метрика</small><span>'+esc(periodLabel(p.from,p.to<usersData.through?p.to:usersData.through))+'</span></div><strong>'+users[i].toLocaleString('ru-RU')+' чел.</strong></div>')+
-            (delta?'<div class="rd-tip-change"><span>К прошлому году · по '+esc(shortDate(periodComparison.through))+'</span>'+delta+'</div>':'')+
-            (matched&&currentThrough===moscowDate()?'<div class="rd-tip-note">Включая сегодня (МСК): данные дня ещё обновляются</div>':'')+
+            (delta?'<div class="rd-tip-change"><span>К прошлому году · по '+esc(shortDate(p.through))+'</span>'+delta+'</div>':'')+
             (p.partial?'<div class="rd-tip-note">Суммы и процент — за одинаковые доступные дни каждого источника</div>':'');
           tip.hidden=false;
           var cr=card.getBoundingClientRect(),sr=svgEl.getBoundingClientRect(),anchorX=sr.left+cx*sr.width/width-cr.left;
@@ -413,5 +427,5 @@
     fetch('data/revenue-timeline.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(next){if(!updated || next.asOf>data.asOf)setData(next);}).catch(function(){if(!data)wrap.innerHTML='<p class="cap">Данные выручки не загрузились. Нажмите «Обновить данные».</p>';});
     return {render:render,setData:setData};
   }
-  return {sources:SOURCES,isoDate:isoDate,fromRows:fromRows,keysFor:keysFor,buckets:buckets,series:series,shiftYear:shiftYear,monthRange:monthRange,presetRange:presetRange,monthSeries:monthSeries,moscowDate:moscowDate,comparison:comparison,hoverComparison:hoverComparison,restoreSelection:restoreSelection,linePath:linePath,mount:mount};
+  return {sources:SOURCES,isoDate:isoDate,fromRows:fromRows,keysFor:keysFor,buckets:buckets,series:series,shiftYear:shiftYear,monthRange:monthRange,presetRange:presetRange,monthSeries:monthSeries,moscowDate:moscowDate,comparison:comparison,chartSeries:chartSeries,restoreSelection:restoreSelection,linePath:linePath,mount:mount};
 });

@@ -112,8 +112,7 @@ assert.equal(leapDetail[28].from,null);assert.equal(leapDetail[28].previousFrom,
 assert.equal(leapDetail.reduce((n,p)=>n+(p.previous||0),0),19,'Prior leap day is shown once, without fabricating a current-year date');
 console.log('Month drill-down: full calendar months, day-of-month alignment, source/city totals, current gaps, prior-only days, both leap-year directions and immutable inputs passed.');
 
-// The comparison excludes today's partial receipts from both sides, without
-// trimming the plotted series or extending a historical selection.
+// The summary excludes today's partial receipts and respects historical selections.
 assert.equal(model.moscowDate(new Date('2026-11-10T20:59:59Z')),'2026-11-10');
 assert.equal(model.moscowDate(new Date('2026-11-10T21:00:00Z')),'2026-11-11');
 assert.equal(model.moscowDate(new Date('2025-12-31T21:00:00Z')),'2026-01-01');
@@ -126,7 +125,7 @@ const initialToday=JSON.stringify(partialToday);
 for(const step of ['day','week','month','year']){
  const result=model.comparison(partialToday,{...cutoffOptions,step},'2026-11-11');
  assert.deepEqual(result,{current:150,previous:15,percent:900,through:'2026-11-10',cutoff:'2026-11-10'},step);
- assert.equal(model.series(partialToday,{...cutoffOptions,step}).reduce((n,p)=>n+(p.current||0),0),450,'Plotted/current total still includes today');
+ assert.equal(model.series(partialToday,{...cutoffOptions,step}).reduce((n,p)=>n+(p.current||0),0),450,'Raw source series still includes today');
 }
 assert.equal(model.comparison(partialToday,{...cutoffOptions,from:'2026-11-11'},'2026-11-11').percent,null,'Only today/future: no percentage');
 assert.equal(model.comparison(partialToday,{...cutoffOptions,from:'2026-12-01',to:'2026-12-31'},'2026-11-11').through,null);
@@ -148,29 +147,52 @@ assert.deepEqual(model.comparison(pastYear,{sources:['site'],city:'msk',from:'20
 assert.equal(JSON.stringify(partialToday),initialToday,'Percentage calculation never mutates coverage/receipts');
 console.log('Completed-day comparison: Moscow midnight/year boundary, all steps, both operands capped, source coverage, city/empty/zero data, historical endpoints and intraday invariance passed.');
 
-// Hover compares both displayed sums and its percentage through the current
-// date, independently of the completed-day summary and the full prior-year line.
-for(const step of ['day','week','month','year']){
- const result=model.hoverComparison(partialToday,{...cutoffOptions,step},'2026-11-11');
- assert.deepEqual(result,{current:450,previous:10015,percent:(450/10015-1)*100,through:'2026-11-11',cutoff:'2026-11-11'});
-}
-const november14={version:1,asOf:'2026-11-14',coverage:{siteMsk:{from:'2025-01-01',to:'2026-11-14'},ozonMsk:{from:'2025-01-01',to:'2026-11-08'}},days:{
- '2026-11-14':{siteMsk:100},'2025-11-20':{siteMsk:9000},
- '2026-11-08':{ozonMsk:20},'2025-11-08':{ozonMsk:10},'2025-11-14':{siteMsk:80,ozonMsk:5000}
+// Both December lines use exactly the same completed dates, even while
+// current-day receipts and the rest of last December are already available.
+const december={version:1,asOf:'2026-12-08',coverage:{
+ siteMsk:{from:'2025-01-01',to:'2026-12-08'},
+ siteSpb:{from:'2025-01-01',to:'2026-12-08'},
+ b2bAll:{from:'2025-01-01',to:'2026-12-06'}
+},days:{
+ '2026-12-01':{siteMsk:100.05,b2bAll:20},'2026-12-07':{siteMsk:50},
+ '2026-12-08':{siteMsk:300},'2025-12-01':{siteMsk:80,b2bAll:10},
+ '2025-12-07':{siteMsk:50,b2bAll:300},'2025-12-08':{siteMsk:5000},'2025-12-31':{siteMsk:10000}
 }};
-const hoverOptions={sources:['site','ozon'],city:'msk',from:'2026-11-01',to:'2026-11-30',step:'month'};
-const matchedHover=model.hoverComparison(november14,hoverOptions,'2026-11-14');
-assert.equal(matchedHover.current,120);assert.equal(matchedHover.previous,90,'Exclude later November and unmatched Ozon days');
-assert.equal(matchedHover.through,'2026-11-14');assert.equal(matchedHover.percent,(120/90-1)*100);
-assert.equal(model.series(november14,hoverOptions)[0].previous,14090,'Full dotted month remains unchanged');
-assert.equal(model.hoverComparison(november14,{...hoverOptions,sources:['ozon']},'2026-11-14').through,'2026-11-08');
-assert.equal(model.hoverComparison(november14,{...hoverOptions,to:'2026-11-07'},'2026-11-14').through,'2026-11-07','Respect selected end');
-assert.equal(model.hoverComparison(november14,{...hoverOptions,from:'2026-12-01',to:'2026-12-31'},'2026-11-14').current,null);
-assert.equal(model.hoverComparison(november14,{...hoverOptions,sources:[]},'2026-11-14').percent,null);
-assert.equal(model.hoverComparison(partialToday,{...cutoffOptions,sources:['site'],city:'spb'},'2026-11-11').percent,null,'No invented percentage from a zero base');
-const beforeHover=JSON.stringify(november14);model.hoverComparison(november14,hoverOptions,'2026-11-14');assert.equal(JSON.stringify(november14),beforeHover);
-assert.equal(model.hoverComparison(pastYear,{sources:['site'],city:'msk',from:'2025-12-01',to:'2025-12-31',step:'month'},'2026-01-01').previous,20,'Historical months are complete');
-console.log('Hover comparison: today included on both sides, per-source coverage, matched sums/percent, selected/historical/future/empty/zero ranges; full prior curve and completed-day summary preserved.');
+const decemberOptions={sources:['site','b2b'],city:'all',from:'2026-12-01',to:'2026-12-31',step:'month'};
+const savedDecember=JSON.stringify(december);
+const sum=(points,key)=>Math.round(points.reduce((n,p)=>n+(p[key]||0),0)*100)/100;
+for(const step of ['day','week','month','year']){
+ const options={...decemberOptions,step};
+ const plotted=model.chartSeries(december,options,'2026-12-08');
+ const summary=model.comparison(december,options,'2026-12-08');
+ assert.equal(plotted.at(-1).to,'2026-12-07',step);
+ assert.equal(plotted.at(-1).previousThrough,'2025-12-07',step);
+ assert.equal(sum(plotted,'current'),170.05,step);
+ assert.equal(sum(plotted,'previous'),140,step);
+ assert.equal(sum(plotted,'current'),summary.current,step);
+ assert.equal(sum(plotted,'previous'),summary.previous,step);
+}
+const plottedMonth=model.chartSeries(december,decemberOptions,'2026-12-08')[0];
+assert.equal(plottedMonth.partial,true,'Older B2B coverage must be disclosed');
+assert.equal(model.series(december,decemberOptions)[0].current,470.05,'The source series still reports intraday receipts');
+assert.equal(model.series(december,decemberOptions)[0].previous,15440,'Other charts retain the full prior period');
+const decemberDays=model.chartSeries(december,{...decemberOptions,step:'day'},'2026-12-08',true);
+assert.equal(decemberDays.length,7);
+assert.equal(sum(decemberDays,'current'),plottedMonth.current);
+assert.equal(sum(decemberDays,'previous'),plottedMonth.previous);
+assert.equal(model.chartSeries(december,decemberOptions,'2026-12-09')[0].current,470.05,'The next day enters automatically');
+const custom=model.chartSeries(december,{...decemberOptions,to:'2026-12-06'},'2026-12-08')[0];
+assert.equal(custom.to,'2026-12-06');assert.equal(custom.previous,90);
+assert.deepEqual(model.chartSeries(december,{...decemberOptions,from:'2026-12-08'},'2026-12-08'),[]);
+assert.deepEqual(model.chartSeries(december,decemberOptions,'2026-12-01',true),[]);
+const stale=model.chartSeries(december,{...decemberOptions,sources:['b2b']},'2026-12-08',true).at(-1);
+assert.equal(stale.current,null);assert.equal(stale.previous,null,'A day beyond the current source coverage has no comparable value');
+assert.equal(model.chartSeries(pastYear,{sources:['site'],city:'msk',from:'2025-12-01',to:'2025-12-31',step:'month'},'2026-01-01')[0].previous,20);
+const detailOptions={sources:['site'],city:'all',from:'2025-02-01',to:'2025-02-28',step:'day'};
+assert.equal(model.chartSeries(previousLeap,detailOptions,'2025-02-28',true).length,27);
+assert.equal(model.chartSeries(previousLeap,detailOptions,'2025-03-01',true).at(-1).previous,7);
+assert.equal(JSON.stringify(december),savedDecember);
+console.log('Closed-day chart: paired current/prior December points, monthly drill-down, all four steps, totals, lagging coverage, future/custom/historical dates, leap day and source-series invariance passed.');
 
 assert.deepEqual(model.presetRange('last_month','2026-11-15','2025-01-01'),{from:'2026-10-01',to:'2026-10-31'});
 assert.deepEqual(model.presetRange('last_month','2026-01-01','2025-01-01'),{from:'2025-12-01',to:'2025-12-31'});
