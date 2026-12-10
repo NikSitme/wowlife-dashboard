@@ -23,7 +23,10 @@ class Element{
 function snapshot(key,label='file'){
  return {schemaVersion:2,rows:[{date:'2026-11-01',item:label,revenue:10,count:1}],dates:['2026-11-01'],...(key==='sales'?{salesMetric:model.SALES_METRIC}:{activationMetric:model.ACTIVATION_METRIC})};
 }
-function response(value){return {ok:true,json:async()=>value,text:async()=>'header\nvalue'};}
+function response(value,csv='header\nvalue'){return {ok:true,json:async()=>value,text:async()=>csv};}
+function sheetResponse(url){
+ return url.includes('gid=787702201')?response(null,'Дата операции,Цена розничная\n01.01.2025,100'):response(null);
+}
 function lazyHarness(options={}){
  const original=scripts.find(s=>s.includes('const DATASETS = {sales:null'));
  assert(original,'Lazy analytics entry point is present');
@@ -89,40 +92,43 @@ function updateHarness(options={}){
   computeSalesAct=function(){return {backlog:{value:[1]}};};computeMarketing=function(){return {certificates:1,contacts:1,lastDate:'2026-11-18'};};
   computeWowsales=function(){return {sales:{rows:[{revenue:100}]},activations:{rows:[]},partners:{rows:[]}};};computeKreditorka=function(){return {totalUnpaid:1};};
   if (document.readyState === "loading")`);
- const operations=deferred(),marketing=deferred(),opiuShown=deferred(),dailyShown=deferred(),cacheStarted=deferred(),cache=deferred();
+ const operations=deferred(),operationsStarted=deferred(),marketing=deferred(),opiuShown=deferred(),dailyShown=deferred(),cacheStarted=deferred(),cache=deferred();
  const requests=[],writes=[],events=[],actions=new Element(),theme=new Element();
  const window={__opiuData:[],__opiuSetData(){events.push('opiu');opiuShown.resolve();},__opiuSetDaily(ops){events.push(ops?'daily':'tree');if(ops)dailyShown.resolve();},__salesActSetData(){events.push('salesact');},__marketingSetData(){events.push('marketing');},__wowSalesSetData(){events.push('wowsales');},__kreditorkaSetData(){events.push('kreditorka');},__leadActivitySetData(){return true;},__leadActivityError(){},__revenueDynamicsSetData(){events.push('revenue');},LeadActivity:{fromRows(){return {total:1,coverageEnd:'2026-11-18'};}},RevenueDynamics:{fromRows(){return {version:1};}},DashboardCache:{load(){cacheStarted.resolve();return cache.promise;},async save(value){writes.push(value);return {ok:true,storage:'indexedDB'};}}};
  const document={readyState:'loading',addEventListener(){},createElement:()=>new Element(),getElementById:id=>id==='themeSwitch'?theme:id==='dashboardActions'?actions:null};
  const deadlines=new Map();let timerId=0;
- function timer(fn,delay){if(delay>=25000){const id=++timerId;deadlines.set(id,fn);return id;}return setTimeout(fn,delay);}
+ function timer(fn,delay){if(delay>=25000){const id=++timerId;deadlines.set(id,fn);return id;}return setTimeout(fn,Math.min(delay,1));}
  function clearTimer(id){if(deadlines.has(id))deadlines.delete(id);else clearTimeout(id);}
- const context={window,document,console,setTimeout:timer,clearTimeout:clearTimer,AbortController,fetch:async(url,init)=>{requests.push(url);const decoded=decodeURIComponent(url);if(decoded.includes('sheet=Операции'))return operations.promise;if(decoded.includes('sheet=Маркетинг'))return marketing.promise;
+ const context={window,document,console,setTimeout:timer,clearTimeout:clearTimer,AbortController,fetch:async(url,init)=>{requests.push(url);const decoded=decodeURIComponent(url);
+  if(options.fetchSheet&&url.startsWith('https://docs.google.com/'))return options.fetchSheet(decoded,init);
+  if(decoded.includes('sheet=Операции')){operationsStarted.resolve();return operations.promise;}if(decoded.includes('sheet=Маркетинг'))return marketing.promise;
   if(options.hangingOptional&&/^data\/(metrika|content)\.json/.test(url)){
    const hang=()=>new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));
    return options.hangingOptional==='body'?{ok:true,json:hang}:hang();
   }
-  return response(null);}};
+  return sheetResponse(url);}};
  vm.runInNewContext(updater,context);
- return {window,operations,marketing,opiuShown,dailyShown,cacheStarted,cache,requests,writes,events,actions,expireDeadlines(){for(const fn of [...deadlines.values()])fn();},deadlines};
+ return {window,operations,operationsStarted,marketing,opiuShown,dailyShown,cacheStarted,cache,requests,writes,events,actions,expireDeadlines(){for(const fn of [...deadlines.values()])fn();},deadlines};
 }
 async function testIndependentUpdates(){
  const h=updateHarness(),button={disabled:false,textContent:'Обновить данные'},status={};
  const first=h.window.refreshTest(button,status),second=h.window.refreshTest(button,status);
  assert.equal(first,second,'Two requests share one update operation');
  await bounded(h.opiuShown.promise);
- assert.equal(h.requests.length,13,'Each source is downloaded once per update');
  assert.equal(button.disabled,true);assert(!h.events.includes('marketing'));assert(!h.events.includes('daily'));assert.equal(h.writes.length,0);
+ await bounded(h.operationsStarted.promise);
  h.operations.resolve(response(null));await bounded(h.dailyShown.promise);
  assert(!h.events.includes('marketing'),'Optional daily operations and monthly report do not wait for an unrelated marketing sheet');
  h.marketing.resolve(response(null));await bounded(first);
  assert.equal(button.disabled,false);assert.equal(button.textContent,'Обновить данные');assert.equal(h.writes.length,1);assert.match(status.textContent,/Обновлено/);assert(h.events.includes('marketing'));
+ assert.equal(h.requests.length,13,'Each healthy source is downloaded once per update');
  const next=h.window.refreshTest(button,status);assert.notEqual(next,first);await bounded(next);assert.equal(h.requests.length,26,'A completed update allows an intentional new refresh');
 
  const init=updateHarness(),initializing=init.window.initTest();await bounded(init.cacheStarted.promise);
  const initialButton=init.actions.children[0].children[0];assert.equal(initialButton.disabled,true,'Startup disables the refresh button before awaiting IndexedDB');
  initialButton.click();assert.equal(init.requests.length,0,'A disabled startup button cannot begin a concurrent refresh');
  init.cache.resolve(null);await bounded(initializing);await bounded(init.opiuShown.promise);
- assert.equal(init.requests.length,13);const running=init.window.refreshTest(initialButton,init.actions.children[0].children[1]);
+ const running=init.window.refreshTest(initialButton,init.actions.children[0].children[1]);
  init.operations.resolve(response(null));init.marketing.resolve(response(null));await bounded(running);assert.equal(init.requests.length,13);
  console.log('PASS update coordination: one in-flight refresh, early monthly OПиУ, independent optional/unrelated sources, intentional next refresh and disabled button during cache startup');
 }
@@ -138,10 +144,91 @@ async function testOptionalDeadlines(){
   assert.equal(h.writes.length,1,'Optional timeout must not prevent saving successful sections');
   assert.equal(button.disabled,false);assert.match(status.textContent,/Обновлено/);assert.equal(h.deadlines.size,0);
   const next=h.window.refreshTest(button,status);assert.notEqual(next,update,'Timeout releases the single-flight operation');
-  await bounded(h.dailyShown.promise);await Promise.resolve();h.expireDeadlines();await bounded(next);
+  await new Promise(setImmediate);h.expireDeadlines();await bounded(next);
   assert.equal(h.requests.length,26);assert.equal(h.writes.length,2);assert.equal(button.disabled,false);
  }
  console.log('PASS optional deadlines: stalled fetch/body abort quietly, successful sections persist, button unlocks and another refresh completes');
 }
 
-(async()=>{await testLazyAnalytics();await testIndependentUpdates();await testOptionalDeadlines();})().catch(error=>{console.error(error);process.exitCode=1;});
+async function testCsvRecovery(){
+ const button={disabled:false,textContent:'Обновить данные'},status={title:'previous failure'};
+ const attempts=new Map(),firstWave=deferred(),firstFour=deferred();
+ let firstWaveCount=0,releaseBatch=false,offline=false;
+ const h=updateHarness({async fetchSheet(url){
+  const count=(attempts.get(url)||0)+1;
+  attempts.set(url,count);
+  if(!releaseBatch){
+   if(++firstWaveCount===4)firstFour.resolve();
+   await firstWave.promise;
+  }
+  if(offline||count===1&&url.includes('gid=1095006698'))throw new TypeError('Failed to fetch');
+  if(count===1&&url.includes('sheet=Активация'))return {ok:false,status:503};
+  if(count===1&&url.includes('gid=1782624462'))return {ok:false,status:429,headers:{get:()=> '1'}};
+  return sheetResponse(url);
+ }});
+ const update=h.window.refreshTest(button,status);
+ assert.equal(status.title,'','Old errors disappear when a new refresh starts');
+ await bounded(firstFour.promise);await Promise.resolve();
+ assert.equal(firstWaveCount,4,'At most four Google CSV downloads start before any can finish');
+ releaseBatch=true;firstWave.resolve();
+ await bounded(update);
+ assert.match(status.textContent,/^Обновлено/);
+ assert.doesNotMatch(status.textContent,/частично|Не обновлено/);
+ assert.equal([...attempts.values()].filter(count=>count===2).length,3,'Only failed sources are retried');
+ assert.equal(attempts.size,11);assert.equal(h.writes.length,1);assert.equal(h.deadlines.size,0);
+
+ offline=true;
+ await bounded(h.window.refreshTest(button,status));
+ assert.match(status.textContent,/^Обновление не удалось/);
+ assert.match(status.textContent,/Ранее загруженные данные сохранены/);
+ assert.equal(h.writes.length,1,'A complete network outage never replaces the previous cache');
+ assert.equal([...attempts.values()].reduce((n,count)=>n+count,0),35,'Ten required sheets retry once; optional operations do not');
+ assert.equal(button.disabled,false);
+ console.log('PASS CSV recovery: concurrency cap, retry on transient network/503/429 errors, clear old status, retain cache during total failure');
+}
+
+async function testCsvBodyTimeout(){
+ const stalled=deferred();
+ let requests=0;
+ const h=updateHarness({async fetchSheet(url,{signal}){
+  if(url.includes('gid=1095006698')&&++requests===1)return {ok:true,text:()=>new Promise((_,reject)=>{
+   signal.addEventListener('abort',()=>reject(new Error('body aborted')),{once:true});
+   stalled.resolve();
+  })};
+  return sheetResponse(url);
+ }});
+ const status={},update=h.window.refreshTest({textContent:'Обновить данные'},status);
+ await bounded(stalled.promise);await new Promise(setImmediate);
+ assert.equal(h.deadlines.size,1,'The timeout still covers the pending body');
+ h.expireDeadlines();await bounded(update);
+ assert.equal(requests,2);assert.equal(h.deadlines.size,0);assert.match(status.textContent,/^Обновлено/);
+ console.log('PASS CSV timeout: stalled response body aborts and succeeds on retry');
+}
+
+async function testMissingHistory(){
+ for(const [badResponse,diagnostic] of [
+  [{ok:false,status:403},/HTTP 403/],
+  [{ok:true,text:async()=> '<!DOCTYPE html><title>Sign in</title>'},/вместо CSV/],
+  [{ok:false,status:429,headers:{get:()=> '60'}},/HTTP 429/],
+ ]){
+  let historyRequests=0;
+  const h=updateHarness({async fetchSheet(url){
+   if(url.includes('gid=787702201')){historyRequests++;return badResponse;}
+   return sheetResponse(url);
+  }});
+  const status={};
+  await bounded(h.window.refreshTest({textContent:'Обновить данные'},status));
+  assert.equal(historyRequests,1,'No automatic retry for denied access, HTML or a long Retry-After');
+  assert.match(status.textContent,/Не обновлено: ОПиУ, Аналитика продаж/);
+  assert.match(status.title,diagnostic);
+  assert(!h.events.includes('opiu')&&!h.events.includes('wowsales')&&!h.events.includes('revenue'));
+  assert(h.events.includes('marketing'),'Independent sections still update');
+  assert(!('opiu' in h.writes[0])&&!('sales' in h.writes[0])&&!('revenueTimeline' in h.writes[0]));
+ }
+ console.log('PASS CSV rejection: actionable diagnostics, dependent reports and history kept in cache, other reports update');
+}
+
+(async()=>{
+ await testLazyAnalytics();await testIndependentUpdates();await testOptionalDeadlines();
+ await testCsvRecovery();await testCsvBodyTimeout();await testMissingHistory();
+})().catch(error=>{console.error(error);process.exitCode=1;});

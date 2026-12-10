@@ -7492,20 +7492,76 @@ window.__salesActSetData = function(newData){
     return rows;
   }
 
-  async function fetchSheet(id, sheetName, sheetId){
+  // Keep a slow download from occupying every connection to Google Sheets.
+  var csvQueue=[], activeCsv=0, maxActiveCsv=4;
+  function startNextCsv(){
+    if(activeCsv>=maxActiveCsv || !csvQueue.length)return;
+    var next=csvQueue.shift();
+    activeCsv++;
+    Promise.resolve().then(next.read).then(next.resolve,next.reject).finally(function(){
+      activeCsv--;
+      startNextCsv();
+    });
+  }
+  function enqueueCsv(read){
+    return new Promise(function(resolve,reject){
+      csvQueue.push({read:read,resolve:resolve,reject:reject});
+      startNextCsv();
+    });
+  }
+
+  async function readCsv(url){
+    var controller=new AbortController();
+    var timeout=25000;
+    var timer=setTimeout(function(){controller.abort();},timeout);
+    try{
+      var res, body;
+      try{
+        res=await fetch(url,{cache:"no-store",signal:controller.signal});
+        if(res.ok)body=await res.text();
+      }catch(cause){
+        var networkError=new Error(controller.signal.aborted?"CSV не загрузился за "+timeout/1000+" с":"Сетевая ошибка при загрузке Google Таблиц");
+        networkError.retryable=true;
+        throw networkError;
+      }
+      if(!res.ok){
+        var httpError=new Error("Google Таблицы: HTTP "+res.status);
+        httpError.retryable=res.status===408||res.status===429||res.status>=500&&res.status<600;
+        var retryAfter=res.headers&&res.headers.get("Retry-After");
+        if(retryAfter){
+          httpError.retryAfterMs=/^\d+$/.test(retryAfter)?Number(retryAfter)*1000:Date.parse(retryAfter)-Date.now();
+        }
+        throw httpError;
+      }
+      var contentType=res.headers&&res.headers.get("Content-Type")||"";
+      if(/^\s*(?:<!doctype\s+html|<html\b|<head\b|<body\b)/i.test(body)||/text\/html|application\/json/i.test(contentType)){
+        throw new Error("Google Таблицы вернули страницу или сообщение вместо CSV");
+      }
+      if(!body.trim())throw new Error("Google Таблицы вернули пустой CSV");
+      return parseCsv(body);
+    }finally{clearTimeout(timer);}
+  }
+
+  async function fetchSheet(id, sheetName, sheetId, retry){
     // CSV export keeps rows hidden by filters; gviz only returns visible rows.
     var base = "https://docs.google.com/spreadsheets/d/" + id;
     var url = sheetId !== undefined ? base + "/export?format=csv&gid=" + sheetId : base + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(sheetName);
-    var controller=typeof AbortController==='function'?new AbortController():null;
-    var timer=controller?setTimeout(function(){controller.abort();},25000):null;
+    var retryDelay;
     try{
-      var res = await fetch(url, { cache: "no-store",signal:controller&&controller.signal });
-      if (!res.ok) throw new Error("HTTP " + res.status + " для листа «" + sheetName + "»");
-      var text = await res.text();
-      var rows = parseCsv(text);
-      if (!rows.length) throw new Error("Пустой ответ для листа «" + sheetName + "»");
-      return rows;
-    }finally{if(timer)clearTimeout(timer);}
+      return await enqueueCsv(function(){return readCsv(url);});
+    }catch(error){
+      if(retry===false || !error.retryable || error.retryAfterMs>10000)throw error;
+      retryDelay=error.retryAfterMs||0;
+    }
+    // Give other sheets their turn before retrying a temporary failure.
+    await new Promise(function(resolve){
+      setTimeout(resolve,Math.max(600+Math.floor(Math.random()*400),retryDelay));
+    });
+    try{
+      return await enqueueCsv(function(){return readCsv(url);});
+    }catch(error){
+      throw new Error(error.message+" · после 2 попыток");
+    }
   }
 
   async function optionalJson(url){
@@ -8338,11 +8394,11 @@ window.__salesActSetData = function(newData){
     return { product: window.ProductMetrics ? window.ProductMetrics.fromRows(mktRows,window.SalesAnalytics.shift(window.SalesAnalytics.today(),-1)) : null, salesMetric: window.SalesAnalytics.CRM_METRIC, certificates: deals.reduce(function(n,d){return n+d.qty;},0), months: months, cohorts: cohorts, range: [keys[0], keys[keys.length - 1]], lastDate: deals[deals.length - 1].d, deals: deals.length, contacts: Object.keys(first).length };
   }
 
-  var updateInFlight=null;
+  var updateInFlight=null, hasPreviousData=false;
   function runUpdate(btn,statusEl){
     if(updateInFlight)return updateInFlight;
     updateInFlight=performUpdate(btn,statusEl).catch(function(error){
-      if(statusEl){statusEl.textContent='Обновление не удалось. Повторите загрузку.';statusEl.title=error.message||String(error);}
+      if(statusEl){statusEl.textContent='Обновление не удалось. '+(hasPreviousData?'На экране данные предыдущей загрузки. ':'')+'Повторите загрузку.';statusEl.title=error.message||String(error);}
     }).finally(function(){btn.disabled=false;btn.textContent='Обновить данные';updateInFlight=null;});
     return updateInFlight;
   }
@@ -8350,8 +8406,10 @@ window.__salesActSetData = function(newData){
     btn.disabled = true;
     var originalText = btn.textContent;
     btn.textContent = "Обновляю…";
+    if(statusEl){statusEl.textContent="Загружаю данные…";statusEl.title="";}
     var results = { opiu: null, salesact: null, wowsales: null, kreditorka: null, marketing: null, leads: null };
     var errors = [];
+    var productLeadNote="";
 
     var fetches = {}, requests = {};
     var revenueTimeline=null,leadData=null,opiuData=null,opiuTree=null,opsData=null,saData=null,mkData=null,wsData=null,kData=null;
@@ -8363,17 +8421,17 @@ window.__salesActSetData = function(newData){
     }
     var downloads = Promise.all([
       safeFetch("adeskList1", ADESK_SOURCE_ID, "сборка ОПиУ_2", 1095006698),
+      safeFetch("adeskMarketplaces2025", ADESK_SOURCE_ID, "маркетплейсы-25", 787702201),
       safeFetch("nikitaMarketing", NIKITA_ID, "Маркетинг"),
       safeFetch("nikitaActivation", NIKITA_ID, "Активация"),
+      safeFetch("nikitaLeads", NIKITA_ID, "Лиды", 1782624462),
       safeFetch("nikitaKreditorka", NIKITA_ID, "Кредиторка"),
       safeFetch("nikitaPartners", NIKITA_ID, "Партнеры"),
-      safeFetch("nikitaLeads", NIKITA_ID, "Лиды", 1782624462),
       safeFetch("adeskCatalog", ADESK_SOURCE_ID, "Выручка New", 357398149),
       safeFetch("adeskTransactions", ADESK_SOURCE_ID, "выгрузка", 0),
       safeFetch("adeskMarketplaces", ADESK_SOURCE_ID, "маркетплейсы", 984275438),
-      safeFetch("adeskMarketplaces2025", ADESK_SOURCE_ID, "маркетплейсы-25", 787702201),
       // лист «Операции» необязателен (нужен только для расчёта ОПиУ по дням) — его отсутствие не считаем ошибкой
-      (requests.adeskOps=(async function(){ try { fetches.adeskOps = await fetchSheet(ADESK_ID, "Операции"); } catch (e) { fetches.adeskOps = null; } })()),
+      (requests.adeskOps=(async function(){ try { fetches.adeskOps = await fetchSheet(ADESK_ID, "Операции", undefined, false); } catch (e) { fetches.adeskOps = null; } })()),
       // файлы, которые кладут в репозиторий серверные сборщики (Метрика, бот контент-завода); их отсутствие — не ошибка
       (async function(){ fetches.metrika=await optionalJson("data/metrika.json?ts=" + Date.now()); })(),
       (async function(){ fetches.content=await optionalJson("data/content.json?ts=" + Date.now()); })(),
@@ -8381,8 +8439,11 @@ window.__salesActSetData = function(newData){
       (async function(){
         if(!window.__productMetricsRefreshLeads)return;
         var updated=await window.__productMetricsRefreshLeads();
-        if(!updated)errors.push('Лиды и корзины: не удалось обновить продуктовый снимок');
-        else if(updated.coverageEnd<window.SalesAnalytics.shift(window.SalesAnalytics.today(),-1))errors.push('Лиды и корзины доступны только по '+updated.coverageEnd+'; нужна свежая выгрузка CRM');
+        if(!updated)productLeadNote='Лиды и корзины: снимок не обновился';
+        else if(updated.coverageEnd<window.SalesAnalytics.shift(window.SalesAnalytics.today(),-1)){
+          productLeadNote='Лиды и корзины по '+updated.coverageEnd.split('-').reverse().join('.');
+        }
+        if(productLeadNote)errors.push(productLeadNote);
       })(),
     ]);
     async function readyGroup(name,keys,apply){
@@ -8394,7 +8455,7 @@ window.__salesActSetData = function(newData){
     }
     var opiuReady=readyGroup('opiu',['adeskList1', 'adeskMarketplaces2025'],function(){
     // OПиУ
-    if (fetches.adeskList1){
+    if (fetches.adeskList1 && fetches.adeskMarketplaces2025){
       try {
         opiuData = computeOpiu(fetches.adeskList1, fetches.adeskMarketplaces2025);
         opiuData.forEach(function(m){m.source_fetched_at=new Date().toISOString();});
@@ -8408,8 +8469,8 @@ window.__salesActSetData = function(newData){
           if (om && om.revenue_total > 0 && nm.revenue_total < om.revenue_total * 0.5 && om.label < opiuData[opiuData.length-1].label) broken.push(nm.label);
         });
         if (broken.length) throw new Error("ОПиУ: источник вернул неполные данные (" + broken.join(", ") + " — выручка меньше половины прежней); оставлены прошлые данные, повторите обновление позже");
-        window.__opiuSetData(opiuData);
         opiuTree = computeOpiuTree(fetches.adeskList1);
+        window.__opiuSetData(opiuData);
         if (window.__opiuSetDaily) window.__opiuSetDaily(undefined, opiuTree);
         results.opiu = "ОПиУ: " + opiuData.length + " мес., последний — " + opiuData[opiuData.length-1].label + ", выручка " + Math.round(opiuData[opiuData.length-1].revenue_total).toLocaleString("ru-RU") + " ₽";
       } catch (e) { errors.push(e.message); }
@@ -8480,7 +8541,7 @@ window.__salesActSetData = function(newData){
       }),
       readyGroup('wowsales',['adeskCatalog', 'adeskTransactions', 'adeskMarketplaces', 'adeskMarketplaces2025', 'nikitaActivation', 'nikitaMarketing'],function(){
     // Аналитика продаж
-    if (fetches.adeskCatalog && fetches.adeskTransactions && fetches.adeskMarketplaces && fetches.nikitaActivation && fetches.nikitaMarketing){
+    if (fetches.adeskCatalog && fetches.adeskTransactions && fetches.adeskMarketplaces && fetches.adeskMarketplaces2025 && fetches.nikitaActivation && fetches.nikitaMarketing){
       try {
         wsData = computeWowsales(fetches.adeskCatalog, fetches.adeskTransactions, marketplaceRowsWithHistory(fetches.adeskMarketplaces, fetches.adeskMarketplaces2025), fetches.nikitaActivation, fetches.nikitaMarketing);
         window.__wowSalesSetData(wsData.sales, wsData.activations, wsData.partners);
@@ -8510,7 +8571,8 @@ window.__salesActSetData = function(newData){
 
     var okParts = [results.opiu, results.salesact, results.wowsales, results.kreditorka, results.marketing, results.leads].filter(Boolean);
 
-    if (okParts.length){
+    if (okParts.length || revenueTimeline){
+      if (okParts.length) hasPreviousData=true;
       try {
         var cache = {};
         if (revenueTimeline) cache.revenueTimeline = revenueTimeline;
@@ -8540,6 +8602,9 @@ window.__salesActSetData = function(newData){
       var partNames = {opiu:"ОПиУ",salesact:"Продажи и активации",wowsales:"Аналитика продаж",kreditorka:"Кредиторка",marketing:"Маркетинг и продукт",leads:"Активность лидов"};
       var missingParts = Object.keys(results).filter(function(key){return !results[key];});
       if (missingParts.length) statusEl.textContent += ". Не обновлено: " + missingParts.map(function(key){return partNames[key];}).join(", ");
+      if (!okParts.length && hasPreviousData) statusEl.textContent += ". Ранее загруженные данные сохранены";
+      if (!okParts.length && revenueTimeline) statusEl.textContent += ". График выручки обновлён";
+      if (okParts.length && productLeadNote) statusEl.textContent += ". " + productLeadNote;
       statusEl.title = [].concat(okParts, errors).join("\n");
     }
   }
@@ -8586,6 +8651,7 @@ window.__salesActSetData = function(newData){
     // открытии страницы
     var cache = await loadCache();
     if (cache && Object.keys(cache).length && applyCache(cache)){
+      hasPreviousData=true;
       var savedDate = cache.savedAt ? new Date(cache.savedAt) : null;
       statusEl.textContent = savedDate ? ("Показаны данные из кэша (" + fmtTime(savedDate) + "), обновляю…") : "Обновляю…";
     } else {
