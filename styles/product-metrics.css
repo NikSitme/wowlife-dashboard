@@ -31,3 +31,17 @@
 @media(max-width:600px){.pm-table-wrap{max-height:520px}.pm-toolbar.rd-period-grid{gap:10px}.pm-check{padding:7px 8px}}
 .pm-chart-settings{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.pm-chart-settings label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-secondary)}
 @media(max-width:600px){.pm-chart-settings{width:100%;gap:10px}.pm-chart-settings label{flex:1 1 140px;min-width:0}.pm-chart-settings select{width:100%}}
+
+.cf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:18px 0}
+.cf-top .pm-checks{margin:0}
+.cf-top .pm-check strong{margin-left:4px;font-variant-numeric:tabular-nums}
+.cf-blogger{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-secondary)}
+.cf-chart{min-height:260px}
+.cf-card [hidden]{display:none}
+.cf-card .cf-unassigned:empty{display:none}
+.cf-card .pm-chart-settings{justify-content:flex-end}
+@media(max-width:600px){
+  .cf-blogger{width:100%}
+  .cf-card .pm-chart-settings{justify-content:flex-start}
+  .cf-card .pm-chart-settings label{flex:1 1 110px}
+}

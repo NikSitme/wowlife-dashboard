@@ -14,7 +14,7 @@
 })();
 </script>
 <link rel="stylesheet" href="./styles/dashboard-shell.css?v=20261119">
-<link rel="stylesheet" href="./styles/product-metrics.css?v=traffic-sources-2-20261206">
+<link rel="stylesheet" href="./styles/product-metrics.css?v=content-factory-20261221">
 <link rel="stylesheet" href="./styles/payment-distribution.css?v=1">
 <link rel="stylesheet" href="./scripts/date-picker.css?v=month-grid-20261115">
 <link rel="stylesheet" href="./scripts/lead-activity.css?v=20261118">
@@ -618,7 +618,7 @@
         <li><b>Трафик</b> — Яндекс.Метрика, счётчик 32072156, через серверный сборщик (GitHub Actions раз в сутки → файл data/metrika.json). Сертификаты на 100 визитов = количество сертификатов сайта CRM ÷ визиты × 100; цели счётчика показываются отдельно, если настроены.</li>
         <li><b>CAC</b> = реклама ÷ новые покупатели; полный CAC = все расходы маркетинга ÷ новые покупатели. <b>Расходы на сертификат</b> = реклама ÷ количество сертификатов сайта. <b>ROMI</b> = (маржа сайта − расходы маркетинга) ÷ расходы маркетинга, где маржа сайта = выручка сайта − возвраты − эквайринг − доставка − доля сайта в активациях, упаковке и банковских комиссиях (доля — по выручке сайта к маркетплейсам).</li>
         <li><b>Retention</b> — доля сертификатов месяца от повторных покупателей; когорты — по месяцу первой покупки: доля клиентов со второй покупкой за 3 и 12 месяцев. <b>LTV</b> — выручка на клиента когорты за 3 и 12 месяцев; <b>LTV по активациям</b> — та же выручка минус себестоимость активаций по сертификатам клиента (лист «Активация» связан с «Маркетинг» по id контакта; активации до первой покупки на сайте не учитываются). В плитках — среднее по шести последним когортам, созревшим на выбранный месяц.</li>
-        <li><b>Контент-завод</b> — файл data/content.json, который публикует бот статистики (просмотры, переходы, ролики по креаторам за месяц). Пока файла нет, блок пустой.</li>
+        <li><b>Контент-завод</b> — дневные данные бота статистики из LiveDune и Яндекс.Метрики. График с выбором блогера расположен внизу вкладки «Маркетинг и продукт».</li>
       </ul>
 
       <h3 id="doc-pricing">11. Вкладка «Ценообразование»</h3>
@@ -4183,12 +4183,39 @@ window.__salesActSetData = function(newData){
     </div>
   </div>
 
-  <div class="card" style="margin-top:16px">
-    <h2>Контент-завод</h2>
-    <p class="cap">Просмотры, переходы и ролики креаторов за месяц · данные бота статистики</p>
-    <table class="mk-table"><tbody id="mkContent"></tbody></table>
   </div>
-  </div>
+
+  <section class="card pm-card cf-card" id="contentFactory" aria-labelledby="cfTitle">
+    <h2 id="cfTitle">Контент-завод</h2>
+    <p id="cfStatus" class="pm-status" role="status"><span id="cfStatusText">Загружаю данные контент-завода…</span><button id="cfRetry" type="button" hidden>Повторить</button></p>
+    <div id="cfControls" hidden>
+      <div class="cf-top">
+        <div class="pm-checks" role="group" aria-label="Показатели контент-завода">
+          <label class="pm-check" style="--pm-color:var(--s1,#2871d9)"><input type="checkbox" data-cf-metric="views" checked><span class="pm-dot" aria-hidden="true"></span>Просмотры <strong id="cfTotal0"></strong></label>
+          <label class="pm-check" style="--pm-color:var(--s3,#139a83)"><input type="checkbox" data-cf-metric="clicks"><span class="pm-dot" aria-hidden="true"></span>Переходы <strong id="cfTotal1"></strong></label>
+          <label class="pm-check" style="--pm-color:var(--s2,#8656c9)"><input type="checkbox" data-cf-metric="units"><span class="pm-dot" aria-hidden="true"></span>Единицы контента <strong id="cfTotal2"></strong></label>
+        </div>
+        <label class="cf-blogger">Блогер<select id="cfBlogger"><option value="">Все блогеры</option></select></label>
+      </div>
+      <div class="pm-chart-controls cf-chart-controls">
+        <p id="cfPeriodNote"></p>
+        <div class="pm-chart-settings">
+          <label>Период<select id="cfPeriod"><option value="all">Весь период</option><option value="month">Текущий месяц</option><option value="30">30 дней</option><option value="90">90 дней</option></select></label>
+          <label>Шаг<select id="cfStep"><option value="day">По дням</option><option value="week" selected>По неделям</option><option value="month">По месяцам</option></select></label>
+          <label>Масштаб<select id="cfScale"><option value="values">Значения</option><option value="index">Динамика · начало = 100</option></select></label>
+        </div>
+      </div>
+      <div class="pm-chart cf-chart" id="cfChart">
+        <div id="cfPlot"></div>
+        <div class="pm-tooltip" id="cfTooltip" hidden></div>
+      </div>
+      <p id="cfUnassigned" class="pm-help cf-unassigned" role="status"></p>
+      <details class="pm-definitions">
+        <summary>Как считаются показатели</summary>
+        <p>Единицы контента — публикации на подключённых площадках LiveDune. Просмотры — накопленный показатель этих публикаций по дате выхода, по снимку на конец месяца или на последний закрытый день. Переходы — визиты Яндекс.Метрики по UTM-меткам блогеров по дате визита, атрибуция «последний переход».</p>
+      </details>
+    </div>
+  </section>
 
   </div>
 
@@ -5044,6 +5071,7 @@ window.__salesActSetData = function(newData){
 <script src="scripts/metrika-users.js?v=traffic-sources-20261206"></script>
 <script src="scripts/payment-distribution-ui.js?v=1"></script>
 <script src="scripts/product-metrics-ui.js?v=traffic-sources-20261206"></script>
+<script src="scripts/content-factory.js?v=20261221"></script>
 <script src="scripts/opiu-payroll.js?v=channels-20261129"></script>
 <script src="scripts/fot-revenue-chart.js?v=20261129-hover"></script>
 <script>
@@ -7221,7 +7249,7 @@ window.__salesActSetData = function(newData){
   // ===== Маркетинг: сайт — заказы и клиенты (CRM), расходы (ОПиУ Адеска), трафик (Метрика), контент-завод (бот) =====
   var root = document.querySelector('[data-panel="marketing"]');
   if (!root) return;
-  var MK = null, MET = null, CT = null, state = { month: null };
+  var MK = null, MET = null, state = { month: null };
   var MONTHS_RU = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
   function lab(ym){ return MONTHS_RU[parseInt(ym.slice(5,7),10)-1] + " " + ym.slice(2,4); }
   function fmtR(n){ return Math.round(n).toLocaleString("ru-RU") + " ₽"; }
@@ -7236,7 +7264,6 @@ window.__salesActSetData = function(newData){
 
   window.__marketingSetData = function(d){ if(d.salesMetric !== window.SalesAnalytics.CRM_METRIC)return; MK = d; if(d.product&&window.__productMetricsSetData)window.__productMetricsSetData(d.product); if (!state.month || !MK.months[state.month]) state.month = defaultMonth(); render(); };
   window.__marketingSetMetrika = function(d){ MET = d && d.months ? d : null; render(); };
-  window.__marketingSetContent = function(d){ CT = d && d.months ? d : null; render(); };
   function defaultMonth(){ var now = new Date(); var cur = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"); var prev = addMonths(cur, -1); return MK && MK.months[prev] ? prev : (MK ? MK.range[1] : cur); }
 
   // ---- расходы маркетинга и маржа сайта за месяц из ОПиУ ----
@@ -7403,12 +7430,6 @@ window.__salesActSetData = function(newData){
         cell(3, function(h){ return fmtR(h.rev / c.size); }) + cell(12, function(h){ return fmtR(h.rev / c.size); }) + cell(12, function(h){ return fmtR((h.rev - h.act) / c.size); }) + '</tr>';
     }).join("") || '<tr><td class="mk-empty">Нет когорт</td></tr>';
   }
-  function renderContent(){
-    var body = root.querySelector("#mkContent"), cm = CT && CT.months && CT.months[state.month];
-    if (!cm || !cm.creators || !cm.creators.length){ body.innerHTML = '<tr><td class="mk-empty">Нет данных за месяц: бот контент-завода ещё не публикует файл data/content.json в репозиторий дашборда</td></tr>'; return; }
-    body.innerHTML = '<tr><th>Креатор</th><th class="num">Просмотры</th><th class="num">Переходы на сайт</th><th class="num">Ролики</th><th class="num">Просмотров на ролик</th></tr>' +
-      cm.creators.slice().sort(function(a, b){ return (b.views || 0) - (a.views || 0); }).map(function(c){ return '<tr><td>' + c.name + '</td><td class="num">' + fmtN(c.views || 0) + '</td><td class="num">' + fmtN(c.clicks || 0) + '</td><td class="num">' + fmtN(c.videos || 0) + '</td><td class="num">' + (c.videos ? fmtN(c.views / c.videos) : "—") + '</td></tr>'; }).join("");
-  }
   function renderHead(){
     var sel = root.querySelector("#mkMonth"); sel.innerHTML = "";
     var ym = MK.range[0]; var list = [];
@@ -7423,7 +7444,7 @@ window.__salesActSetData = function(newData){
     if (!state.month) state.month = defaultMonth();
     renderHead(); renderKpis(); renderExpenses(); renderChannels();
     if (!root.querySelector("#mkDeferredReports").hidden) {
-      renderTraffic(); renderBuyers(); renderCohorts(); renderContent();
+      renderTraffic(); renderBuyers(); renderCohorts();
     }
   }
   root.querySelector("#mkMonth").addEventListener("change", function(e){ state.month = e.target.value; render(); });
