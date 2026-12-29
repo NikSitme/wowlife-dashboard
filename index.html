@@ -560,7 +560,7 @@
         <tbody>
           <tr><td><b>Адеск</b> → «выгрузка адеск»<br><a href="https://docs.google.com/spreadsheets/d/1kBgHBbX4wbvRCO6KCJO6YfGGZWI1dfbukViWOa6K_EM/edit" target="_blank" rel="noopener">открыть</a> (владелец isit-555@mail.ru)</td><td>«выгрузка» — все операции Адеска по дням; «сборка ОПиУ_2» (gid 1095006698) — актуальный помесячный ОПиУ, который дашборд читает напрямую; старый «сборка ОПиУ» скрыт; «сборка ОДДС» — план-факт денег. «Аналитика продаж» читает напрямую листы «выгрузка», «маркетплейсы», «маркетплейсы-25» (только 2025 год) и «Выручка New» (классификатор активностей). Полный CSV-экспорт включает строки, скрытые фильтрами исходной таблицы.</td><td>Выгрузка из Адеска обновляется ежедневно (финансы).</td></tr>
           <tr><td><b>«ОПИУ Дашборд копия данных»</b><br><a href="https://docs.google.com/spreadsheets/d/1w5fyEPQCPxAZ7YNvIwwUWsjMSQ93g3WlmUSR3WoL4oU/edit" target="_blank" rel="noopener">открыть</a> (по ссылке, владелец Никита)</td><td>«Лист1» — устаревшее зеркало скрытого «сборка ОПиУ» через IMPORTRANGE. Для ОПиУ, ФОТ и финмодели дашборд читает напрямую актуальный «сборка ОПиУ_2» основной книги. Необязательный лист «Операции» (дата зачисления, статья, сумма) включает расчёт ОПиУ по дням.</td><td>Копия больше не является источником помесячного ОПиУ. Необязательный лист «Операции» используется только для детализации по дням.</td></tr>
-          <tr><td><b>Таблица «Никита»</b> (экспорт CRM Битрикс24)<br><a href="https://docs.google.com/spreadsheets/d/1vjVXyWcdbGmLJ5d9Zs9va0_2gMD1C8JdWUKssDvAQ8M/edit" target="_blank" rel="noopener">открыть</a></td><td>«Маркетинг» — сделки (стадия, тип товара, город, дата оплаты, сумма, источник, «из лида», описание); «Активация» — активации сертификатов у партнёров (дата, себестоимость, партнёр, услуга, город); «Кредиторка» — долг партнёрам по сделкам; «Партнеры» — справочник партнёров с юрлицами.</td><td>Выгружается из CRM. Фильтр, включённый на листе, обрезает экспорт: дашборд увидит только видимые строки.</td></tr>
+          <tr><td><b>Таблица «Никита»</b> (экспорт CRM Битрикс24)<br><a href="https://docs.google.com/spreadsheets/d/1vjVXyWcdbGmLJ5d9Zs9va0_2gMD1C8JdWUKssDvAQ8M/edit" target="_blank" rel="noopener">открыть</a></td><td>«Маркетинг» — сделки (стадия, тип товара, город, дата оплаты, сумма, источник, «из лида», описание); «Активация» — активации сертификатов у партнёров (дата, себестоимость, партнёр, услуга, город); «Кредиторка» — исходные статусы сделок для диагностики; «Партнеры» — справочник партнёров с юрлицами.</td><td>Выгружается из CRM. Фильтр, включённый на листе, обрезает экспорт: дашборд увидит только видимые строки.</td></tr>
           <tr><td><b>WOWlife_feed</b><br><a href="https://docs.google.com/spreadsheets/d/1pGQbQQmvZ3WEe7GlwbV5OQ7yuP1dIeRLc4c60iFUKbA/edit" target="_blank" rel="noopener">открыть</a></td><td>Прежние зеркала исходных листов Адеска через IMPORTRANGE. С 07.10.2026 дашборд эту книгу не читает.</td><td>Ошибки IMPORTRANGE в этой книге больше не влияют на обновление «Аналитики продаж».</td></tr>
         </tbody>
       </table>
@@ -599,7 +599,7 @@
       <p><b>Перекрестное сравнение.</b> Период задаётся над графиком, канал и город — у каждой линии. Один товар можно добавить повторно и выбрать другой источник или город. График и таблица используют одинаковый отбор. Общие фильтры на сравнение не влияют. Отсутствие записей обозначено отдельно, без выдуманного нулевого ряда. В активациях источник продажи не подтверждён, поэтому выбор канала недоступен.</p>
 
       <h3 id="doc-kred">7. Вкладка «Кредиторка»</h3>
-      <p>Источник — лист «Кредиторка» таблицы «Никита». <b>Долг</b> — сделки в стадиях «Ожидает оплаты» и «Ждем сверку». <b>Погашено</b> — стадия «Погашен», по месяцу. «Себес | отдел активаций» — внутренний учёт, долгом не считается. Имя партнёра подтягивается по id партнёра из листа «Активация», юрлицо — из листа «Партнеры» (если их несколько, через точку с запятой). Список партнёров: долги меньше 50 000 ₽ свёрнуты. <b>Долг по месяцам (свечи)</b> — фактический непогашенный долг, возникший в каждом месяце. <b>Успеваем ли платить</b> — новый долг месяца против погашенного за месяц. <b>Как прилетает долг и как мы гасим</b> — долг из CRM против оплат по статье «Активация» в ОПиУ Адеска за тот же месяц.</p>
+      <p><b>Кредиторка.</b> Лист «Сверки партнёров» в выгрузке Адеска. Из суммы каждой сверки вычитаем отнесённые на неё выплаты. Превышение не переносим на другие сверки. Пустые суммы показываем отдельно. Дата CRM относится к составу карточек, платежи обновляются по выгрузке банка.</p>
 
       <h3 id="doc-fot">8. Вкладка «ФОТ»</h3>
       <p>Источник — раздел «Расходы по персоналу» ОПиУ Адеска. <b>Front-office</b> — отдел заботы: ФОТ ОП (продажи), Отдел активации, ФОТ ОЗ (администраторы Алина и Марина). <b>Back-office</b> — продукт и партнёры, маркетинг, разработка, административный, маркетплейсы. Сумма всех плиток всегда равна «Расходы по персоналу»; если в Адеске появится новая группа, остаток уйдёт в «Не распределено». Периоды: текущий месяц (неполный), прошлый, 3 месяца, весь год; сравнение — с предыдущим таким же периодом.</p>
@@ -680,7 +680,7 @@
       <p><b style="color:var(--text-primary)">Директолог</b> — подстатья «ФОТ Маркетинга» (в самом Адеске), уже целиком учтена в официальных «Расходы по персоналу»; отдельно на дашборде не выделяется, чтобы не задваивать.</p>
       <p><b style="color:var(--text-primary)">EBITDA / Чистая прибыль</b> — официальные строки Адеска, скорректированные на Сервисы разработки (в самом Адеске эта статья туда не попадает, из-за чего прибыль там завышена).</p>
       <p><b style="color:var(--text-primary)">Структура выручки Электронные/Физические</b> — только сайт (МСК/СПБ), без маркетплейсов, по данным CRM «Никита»; доплаты в суммы не попадают.</p>
-      <p><b style="color:var(--text-primary)">Кредиторка</b> — вкладка «Кредиторка» таблицы «Никита». Долг = стадии «Ожидает оплаты» + «Ждем сверку». «Погашен» — уже оплачено. «Себес | отдел активаций» — внутренний учёт, не долг партнёру, не считается.</p>
+      <p><b>Кредиторка.</b> Лист «Сверки партнёров» в выгрузке Адеска. Из суммы каждой сверки вычитаем отнесённые на неё выплаты. Превышение не переносим на другие сверки. Пустые суммы показываем отдельно. Дата CRM относится к составу карточек, платежи обновляются по выгрузке банка.</p>
     </div>
   </div>
 
@@ -3765,58 +3765,22 @@ window.__salesActSetData = function(newData){
 
 
   <div class="tabpanel" data-panel="kreditorka" hidden>
-
-  <div class="card">
-    <h2>Долг по месяцам (факт)</h2>
-    <p class="cap">Стоимость активаций, возникшая в этом месяце (все статусы, без учёта того, что из этого уже погашено)</p>
-    <div class="chart-wrap" id="kredCandleWrap"></div>
-  </div>
-
-  <div class="card">
-    <div class="filters">
-      <label>Период</label>
-      <div class="presets" id="kredPeriodPresets"></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="rev-lbl">ОБЩИЙ ДОЛГ</div>
-    <div class="rev-big" id="kredTotalVal"></div>
-    <div class="rev-sub" id="kredTotalSub"></div>
-  </div>
-
-  <div class="card">
-    <h2>Успеваем ли платить</h2>
-    <p class="cap">По каждому месяцу активации — какая доля стоимости партнёрам уже погашена, а какая всё ещё висит долгом · <span id="kredAgeMetric"></span></p>
-    <div class="chart-wrap" id="kredPaceWrap"></div>
-    <div class="legend" style="margin-top:8px;">
-      <span class="item"><span class="dot" style="background:var(--good)"></span>Погашено</span>
-      <span class="item"><span class="dot" style="background:var(--bad)"></span>Не погашено</span>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Как прилетает долг и как мы его гасим</h2>
-    <p class="cap">Кредиторка — новая стоимость активаций за месяц (по дате активации, все статусы). Оплаты — факт статьи «Активация» из ОПиУ Адеска за тот же месяц. Если оплаты стабильно ниже кредиторки — долг копится.</p>
-    <div class="chart-wrap" id="kredVsPaymentsWrap"></div>
-    <div class="legend" style="margin-top:8px;">
-      <span class="item"><span class="key" style="background:var(--bad)"></span>Кредиторка (новый долг)</span>
-      <span class="item"><span class="key" style="background:var(--good)"></span>Оплаты по активациям</span>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Динамика кредиторки</h2>
-    <p class="cap">Непогашенный остаток по месяцам возникновения долга (дата активации) · показывает, из сделок каких месяцев остался текущий долг — это не историческая сверка баланса на прошлую дату, а разбивка текущего остатка по происхождению</p>
-    <div class="chart-wrap" id="kredTrendWrap"></div>
-  </div>
-
-  <div class="card">
-    <h2>Долг по партнёрам</h2>
-    <p class="cap">Кому и сколько должны, за выбранный период</p>
-    <div id="kredPartnersChart"></div>
-  </div>
-
+    <style>
+      #statements {font-variant-numeric:tabular-nums}
+      #statements .sd-row {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0}
+      #statements .sd-split {display:flex;border-radius:6px;overflow:hidden;height:12px;margin:18px 0 12px}
+      #statements .sd-value {font-size:clamp(28px,5vw,42px);font-weight:700;letter-spacing:-.03em}
+      #statements .sd-row>div {flex:1 1 180px}
+      #statements .sd-row strong {display:block;font-size:20px;margin-top:5px}
+      #statements .sd-dot {display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px}
+      #statements .sd-note {margin:16px 0 0;line-height:1.6;font-size:14px;color:var(--text-secondary)}
+      #statements select,#statements input {background:var(--surface-1);color:inherit;border:1px solid var(--border);border-radius:8px;padding:9px;max-width:100%;font:inherit}
+      #statements .sd-row input {flex:1 1 220px}
+      #statements table {width:100%;border-collapse:collapse;min-width:600px}
+      #statements td,#statements th {text-align:left;font-size:14px;padding:12px 8px;border-bottom:1px solid var(--border);white-space:normal}
+      #statements td:last-child,#statements th:last-child {text-align:right;white-space:nowrap;font-weight:650}
+    </style>
+    <div id="statements"><div class="card">Загружаем сверки…</div></div>
   </div>
 
   <div class="tabpanel" data-panel="fot" hidden>
@@ -4719,351 +4683,7 @@ window.__salesActSetData = function(newData){
 
   <footer>Финансовый дашборд WOWlife · ОПиУ (Адеск) + продажи/активации (CRM) · данные зафиксированы на момент выгрузки</footer>
 
-<script>
-(function(){
-  var KREDITORKA_DATA = { asOf: null, totalUnpaid: 0, unpaidDeals: [] };
-
-  var PERIOD_OPTS = [["1m","1 мес"],["3m","3 мес"],["6m","6 мес"],["1y","1 год"],["all","Всё время"]];
-  var kredState = { period: "3m" };
-
-  function fmtRub(n){ return Math.round(n).toLocaleString("ru-RU") + " ₽"; }
-  function kredFmtCompact(n){
-    var a = Math.abs(n);
-    if (a >= 1000000) return (n/1000000).toFixed(1).replace(/\.0$/,"") + " млн ₽";
-    if (a >= 1000) return Math.round(n/1000) + " тыс ₽";
-    return Math.round(n) + " ₽";
-  }
-
-  function periodCutoffDate(){
-    if (kredState.period === "all") return null;
-    var d = new Date();
-    if (kredState.period === "1m") d.setMonth(d.getMonth()-1);
-    else if (kredState.period === "3m") d.setMonth(d.getMonth()-3);
-    else if (kredState.period === "6m") d.setMonth(d.getMonth()-6);
-    else if (kredState.period === "1y") d.setFullYear(d.getFullYear()-1);
-    return d.toISOString().slice(0,10);
-  }
-
-  function filteredDeals(){
-    var cutoff = periodCutoffDate();
-    if (!cutoff) return KREDITORKA_DATA.unpaidDeals;
-    return KREDITORKA_DATA.unpaidDeals.filter(function(d){ return d.date >= cutoff; });
-  }
-
-  function initPeriodFilter(){
-    var container = document.getElementById("kredPeriodPresets");
-    if (!container || container.dataset.built) return;
-    container.dataset.built = "1";
-    PERIOD_OPTS.forEach(function(opt){
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "chip" + (kredState.period === opt[0] ? " active" : "");
-      b.textContent = opt[1];
-      b.addEventListener("click", function(){
-        kredState.period = opt[0];
-        Array.prototype.forEach.call(container.children, function(c){ c.classList.toggle("active", c === b); });
-        renderKreditorka();
-      });
-      container.appendChild(b);
-    });
-  }
-
-  function renderHeadline(){
-    var deals = filteredDeals();
-    var total = deals.reduce(function(a,d){ return a+d.amount; }, 0);
-    var valEl = document.getElementById("kredTotalVal"), subEl = document.getElementById("kredTotalSub");
-    if (!valEl) return;
-    valEl.textContent = fmtRub(total);
-    subEl.textContent = (kredState.period === "all"
-      ? "Непогашено по всем сделкам"
-      : "Непогашено по сделкам за выбранный период (по дате активации)")
-      + (KREDITORKA_DATA.asOf ? ", по данным на " + KREDITORKA_DATA.asOf : "");
-  }
-
-  function renderPace(){
-    var wrap = document.getElementById("kredPaceWrap");
-    var ageMetricEl = document.getElementById("kredAgeMetric");
-    if (!wrap) return;
-
-    // средний возраст текущего непогашенного долга (взвешенный по сумме) — не зависит от выбранного периода,
-    // это всегда снимок "на сегодня"
-    var allUnpaid = KREDITORKA_DATA.unpaidDeals || [];
-    if (ageMetricEl){
-      if (allUnpaid.length){
-        var asOf = KREDITORKA_DATA.asOf ? new Date(KREDITORKA_DATA.asOf) : new Date();
-        var wSum = 0, wAgeSum = 0;
-        allUnpaid.forEach(function(d){
-          var days = Math.max(0, Math.round((asOf - new Date(d.date)) / 86400000));
-          wSum += d.amount;
-          wAgeSum += d.amount * days;
-        });
-        ageMetricEl.textContent = "средний возраст текущего долга: " + (wSum ? Math.round(wAgeSum / wSum) : 0) + " дн.";
-      } else {
-        ageMetricEl.textContent = "";
-      }
-    }
-
-    var unpaidByMonth = {};
-    allUnpaid.forEach(function(d){
-      var mk = d.date.slice(0, 7);
-      unpaidByMonth[mk] = (unpaidByMonth[mk] || 0) + d.amount;
-    });
-    var paidByMonth = KREDITORKA_DATA.paidByMonth || {};
-    var monthSet = {};
-    Object.keys(unpaidByMonth).forEach(function(m){ monthSet[m] = true; });
-    Object.keys(paidByMonth).forEach(function(m){ monthSet[m] = true; });
-    var months = Object.keys(monthSet).sort();
-    if (months.length > 12) months = months.slice(months.length - 12); // последний год — чтобы график оставался читаемым
-
-    if (!months.length){ wrap.innerHTML = '<p class="cap" style="margin:0">Нет данных</p>'; return; }
-
-    var w = Math.max(wrap.clientWidth || 600, 300), h = 220, padL = 44, padB = 28, padT = 14, padR = 14;
-    var plotW = w - padL - padR, plotH = h - padT - padB;
-    var n = months.length;
-    var groupW = plotW / n;
-    var barW = Math.min(40, groupW * 0.55);
-    var svgParts = [];
-    [0, 50, 100].forEach(function(pct){
-      var gy = padT + plotH - (pct / 100) * plotH;
-      svgParts.push('<line x1="' + padL + '" x2="' + (w - padR) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--surface-2)" stroke-width="1"/>');
-      svgParts.push('<text x="' + (padL - 8) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="axis-label" style="font-size:10px">' + pct + '%</text>');
-    });
-    months.forEach(function(m, i){
-      var paid = paidByMonth[m] || 0, unpaid = unpaidByMonth[m] || 0;
-      var total = paid + unpaid;
-      var paidPct = total ? paid / total : 0;
-      var cx = padL + groupW * i + groupW / 2;
-      var bx = cx - barW / 2;
-      var paidH = paidPct * plotH;
-      var unpaidH = plotH - paidH;
-      svgParts.push('<rect x="' + bx.toFixed(1) + '" y="' + (padT + plotH - paidH).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + paidH.toFixed(1) + '" fill="var(--good)"/>');
-      svgParts.push('<rect x="' + bx.toFixed(1) + '" y="' + padT + '" width="' + barW.toFixed(1) + '" height="' + unpaidH.toFixed(1) + '" fill="var(--bad)"/>');
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" class="axis-label" style="font-size:10px">' + m + '</text>');
-    });
-    wrap.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + svgParts.join("") + '</svg>';
-  }
-
-  function renderTrend(){
-    var wrap = document.getElementById("kredTrendWrap");
-    if (!wrap) return;
-    var deals = filteredDeals();
-    if (!deals.length){ wrap.innerHTML = '<p class="cap" style="margin:0">Нет данных за период</p>'; return; }
-    var byMonth = {};
-    deals.forEach(function(d){
-      var mk = d.date.slice(0,7);
-      byMonth[mk] = (byMonth[mk]||0) + d.amount;
-    });
-    var months = Object.keys(byMonth).sort();
-    var values = months.map(function(m){ return byMonth[m]; });
-    var w = Math.max(wrap.clientWidth || 600, 300), h = 220, padL = 60, padB = 28, padT = 14, padR = 14;
-    var plotW = w - padL - padR, plotH = h - padT - padB;
-    var maxVal = Math.max.apply(null, values.concat([0])) * 1.15 || 1;
-    function yScale(v){ return padT + plotH - (v/maxVal)*plotH; }
-    var n = months.length;
-    var groupW = plotW / n;
-    var barW = Math.min(40, groupW*0.5);
-    var svgParts = [];
-    var steps = 4;
-    for (var s=0;s<=steps;s++){
-      var gv = maxVal*s/steps;
-      var gy = yScale(gv);
-      svgParts.push('<line x1="'+padL+'" x2="'+(w-padR)+'" y1="'+gy.toFixed(1)+'" y2="'+gy.toFixed(1)+'" stroke="var(--surface-2)" stroke-width="1"/>');
-      svgParts.push('<text x="'+(padL-8)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" class="axis-label" style="font-size:10px">'+kredFmtCompact(gv)+'</text>');
-    }
-    months.forEach(function(m,i){
-      var cx = padL + groupW*i + groupW/2;
-      var bx = cx - barW/2;
-      var v = values[i];
-      var y = yScale(v);
-      var hgt = Math.max(padT+plotH-y,1);
-      svgParts.push('<rect x="'+bx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+barW.toFixed(1)+'" height="'+hgt.toFixed(1)+'" rx="4" fill="var(--s2)"/>');
-      svgParts.push('<text x="'+cx.toFixed(1)+'" y="'+(h-8)+'" text-anchor="middle" class="axis-label" style="font-size:10px">'+m+'</text>');
-    });
-    wrap.innerHTML = '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+svgParts.join("")+'</svg>';
-  }
-
-  function renderPartners(){
-    var container = document.getElementById("kredPartnersChart");
-    if (!container) return;
-    var deals = filteredDeals();
-    var byPartner = {};
-    deals.forEach(function(d){
-      if (!byPartner[d.partnerName]) byPartner[d.partnerName] = { value: 0, legalName: d.legalName || "" };
-      byPartner[d.partnerName].value += d.amount;
-    });
-    var items = Object.keys(byPartner).map(function(name){ return {name:name, value: byPartner[name].value, legalName: byPartner[name].legalName}; })
-      .filter(function(it){ return it.value > 0; })
-      .sort(function(a,b){ return b.value - a.value; });
-    if (!items.length){ container.innerHTML = '<p class="cap" style="margin:0">Нет данных за период</p>'; return; }
-    var max = Math.max.apply(null, items.map(function(i){return i.value;}));
-    container.innerHTML = "";
-
-    function makeRow(it){
-      var row = document.createElement("div");
-      row.className = "hbar-row";
-      row.innerHTML =
-        '<div class="name">'+it.name+(it.legalName ? '<br><span style="font-weight:400;font-size:11px;color:var(--text-muted)">'+it.legalName+'</span>' : '')+'</div>' +
-        '<div class="track"><div class="fill" style="width:'+(it.value/max*100).toFixed(1)+'%;background:var(--s2)"></div></div>' +
-        '<div class="amt">'+kredFmtCompact(it.value)+'</div>';
-      return row;
-    }
-
-    var SMALL_THRESHOLD = 50000;
-    var big = items.filter(function(it){ return it.value >= SMALL_THRESHOLD; });
-    var small = items.filter(function(it){ return it.value < SMALL_THRESHOLD; });
-
-    big.forEach(function(it){ container.appendChild(makeRow(it)); });
-
-    if (small.length){
-      var smallTotal = small.reduce(function(a,i){ return a+i.value; }, 0);
-      var smallWrap = document.createElement("div");
-      smallWrap.hidden = true;
-      smallWrap.style.marginTop = "4px";
-      small.forEach(function(it){ smallWrap.appendChild(makeRow(it)); });
-
-      var labelClosed = "Показать ещё " + small.length + " партнёров с долгом < 50 тыс ₽ (всего " + kredFmtCompact(smallTotal) + ")";
-      var labelOpen = "Свернуть";
-      var toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.className = "chip";
-      toggleBtn.style.cssText = "margin-top:8px; margin-left:0;";
-      toggleBtn.textContent = labelClosed;
-      toggleBtn.addEventListener("click", function(){
-        smallWrap.hidden = !smallWrap.hidden;
-        toggleBtn.textContent = smallWrap.hidden ? labelClosed : labelOpen;
-      });
-      container.appendChild(toggleBtn);
-      container.appendChild(smallWrap);
-    }
-  }
-
-  // "Кредиторка" за месяц = вся стоимость активаций того месяца, реально причитающихся партнёрам
-  // (не погашено + уже погашено) — "Себес | отдел активаций" сюда не входит, это не долг партнёру.
-  function kreditorkaByMonthTotal(){
-    var byMonth = {};
-    (KREDITORKA_DATA.unpaidDeals || []).forEach(function(d){
-      var mk = d.date.slice(0, 7);
-      byMonth[mk] = (byMonth[mk] || 0) + d.amount;
-    });
-    var paidByMonth = KREDITORKA_DATA.paidByMonth || {};
-    Object.keys(paidByMonth).forEach(function(mk){
-      byMonth[mk] = (byMonth[mk] || 0) + paidByMonth[mk];
-    });
-    return byMonth;
-  }
-
-  function renderKredCandles(){
-    var wrap = document.getElementById("kredCandleWrap");
-    if (!wrap) return;
-    var byMonth = kreditorkaByMonthTotal();
-    var months = Object.keys(byMonth).sort();
-    if (months.length > 12) months = months.slice(months.length - 12);
-    if (!months.length){ wrap.innerHTML = '<p class="cap" style="margin:0">Нет данных</p>'; return; }
-
-    var vals = months.map(function(m){ return byMonth[m]; });
-    var w = Math.max(wrap.clientWidth || 600, 300), h = 240, padL = 54, padB = 28, padT = 14, padR = 14;
-    var plotW = w - padL - padR, plotH = h - padT - padB;
-    var n = months.length;
-    var groupW = plotW / n;
-    var bodyW = Math.min(28, groupW * 0.45);
-    var maxVal = Math.max.apply(null, vals.concat([0])) * 1.15 || 1;
-    function yScale(v){ return padT + plotH - (v / maxVal) * plotH; }
-
-    var svgParts = [];
-    var steps = 4;
-    for (var s = 0; s <= steps; s++){
-      var gv = maxVal * s / steps;
-      var gy = yScale(gv);
-      svgParts.push('<line x1="' + padL + '" x2="' + (w - padR) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--surface-2)" stroke-width="1"/>');
-      svgParts.push('<text x="' + (padL - 8) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="axis-label" style="font-size:10px">' + kredFmtCompact(gv) + '</text>');
-    }
-    months.forEach(function(m, i){
-      var v = vals[i];
-      var cx = padL + groupW * i + groupW / 2;
-      var bx = cx - bodyW / 2;
-      var yTop = yScale(v), yBase = yScale(0);
-      var bodyH = Math.max(yBase - yTop, 1);
-      // тонкий фитиль сверху для узнаваемого "свечного" силуэта — данных для high/low нет,
-      // это просто оформление, вся информация в теле свечи (сумма долга за месяц)
-      svgParts.push('<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="' + (yTop - 6).toFixed(1) + '" y2="' + yTop.toFixed(1) + '" stroke="var(--bad)" stroke-width="1.5"/>');
-      svgParts.push('<rect x="' + bx.toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + bodyW.toFixed(1) + '" height="' + bodyH.toFixed(1) + '" rx="2" fill="var(--bad)"/>');
-      svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" class="axis-label" style="font-size:10px">' + m + '</text>');
-    });
-    wrap.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + svgParts.join("") + '</svg>';
-  }
-
-  function renderDebtVsPayments(){
-    var wrap = document.getElementById("kredVsPaymentsWrap");
-    if (!wrap) return;
-
-    var kreditorkaByMonth = kreditorkaByMonthTotal();
-
-    // "Оплаты по активациям" — факт статьи "Активация" из ОПиУ (Адеск) за тот же месяц
-    var opiuData = window.__opiuData || [];
-    var paymentsByMonth = {};
-    opiuData.forEach(function(m){
-      var it = (m.direct_breakdown || []).filter(function(x){ return x.name === "Активация"; })[0];
-      if (it) paymentsByMonth[m.label] = it.value;
-    });
-
-    var months = Object.keys(kreditorkaByMonth).filter(function(mk){ return mk in paymentsByMonth; }).sort();
-    if (months.length > 12) months = months.slice(months.length - 12);
-
-    if (!months.length){ wrap.innerHTML = '<p class="cap" style="margin:0">Нет пересечения периодов между Кредиторкой и ОПиУ</p>'; return; }
-
-    var kredVals = months.map(function(m){ return kreditorkaByMonth[m] || 0; });
-    var payVals = months.map(function(m){ return paymentsByMonth[m] || 0; });
-
-    var w = Math.max(wrap.clientWidth || 600, 300), h = 240, padL = 54, padB = 28, padT = 14, padR = 14;
-    var plotW = w - padL - padR, plotH = h - padT - padB;
-    var n = months.length;
-    var stepX = n > 1 ? plotW / (n - 1) : 0;
-    var maxVal = Math.max.apply(null, kredVals.concat(payVals).concat([0])) * 1.15 || 1;
-    function yScale(v){ return padT + plotH - (v / maxVal) * plotH; }
-    function xScale(i){ return padL + stepX * i; }
-
-    var svgParts = [];
-    var steps = 4;
-    for (var s = 0; s <= steps; s++){
-      var gv = maxVal * s / steps;
-      var gy = yScale(gv);
-      svgParts.push('<line x1="' + padL + '" x2="' + (w - padR) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--surface-2)" stroke-width="1"/>');
-      svgParts.push('<text x="' + (padL - 8) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="axis-label" style="font-size:10px">' + kredFmtCompact(gv) + '</text>');
-    }
-    function linePath(vals){
-      return vals.map(function(v, i){ return (i === 0 ? "M" : "L") + xScale(i).toFixed(1) + "," + yScale(v).toFixed(1); }).join(" ");
-    }
-    function dots(vals, color){
-      return vals.map(function(v, i){ return '<circle cx="' + xScale(i).toFixed(1) + '" cy="' + yScale(v).toFixed(1) + '" r="3" fill="' + color + '"/>'; }).join("");
-    }
-    svgParts.push('<path d="' + linePath(kredVals) + '" fill="none" stroke="var(--bad)" stroke-width="2"/>' + dots(kredVals, "var(--bad)"));
-    svgParts.push('<path d="' + linePath(payVals) + '" fill="none" stroke="var(--good)" stroke-width="2"/>' + dots(payVals, "var(--good)"));
-    months.forEach(function(m, i){
-      svgParts.push('<text x="' + xScale(i).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" class="axis-label" style="font-size:10px">' + m + '</text>');
-    });
-    wrap.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + svgParts.join("") + '</svg>';
-  }
-
-  function renderKreditorka(){
-    renderKredCandles();
-    initPeriodFilter();
-    renderHeadline();
-    renderPace();
-    renderDebtVsPayments();
-    renderTrend();
-    renderPartners();
-  }
-
-  renderKreditorka=window.DashboardRuntime.register('kreditorka',renderKreditorka,function(){return !document.querySelector('[data-panel="kreditorka"]').hidden;});
-  window.__kreditorkaSetData = function(newData){
-    KREDITORKA_DATA = newData;
-    renderKreditorka();
-  };
-  window.__kreditorkaRerender = renderKreditorka;
-
-  renderKreditorka();
-  window.addEventListener("resize", function(){ if(!document.querySelector('[data-panel="kreditorka"]').hidden)renderKreditorka(); });
-})();
-</script>
+<script src="scripts/partner-debt.js?v=1"></script>
 
 </div>
 </div>
@@ -7517,6 +7137,7 @@ window.__salesActSetData = function(newData){
     // CSV export keeps rows hidden by filters; gviz only returns visible rows.
     var base = "https://docs.google.com/spreadsheets/d/" + id;
     var url = sheetId !== undefined ? base + "/export?format=csv&gid=" + sheetId : base + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(sheetName);
+    if(sheetId===2026122901)url+="&range=A1:K1004";
     var controller=typeof AbortController==='function'?new AbortController():null;
     var timer=controller?setTimeout(function(){controller.abort();},25000):null;
     try{
@@ -8037,75 +7658,7 @@ window.__salesActSetData = function(newData){
 
   function buildTaxonomy(catalogRows){ return window.SalesAnalytics.taxonomy(catalogRows); }
 
-  var UNPAID_STAGES = { "Ожидает оплаты": true, "Ждем сверку": true };
-
-  function computeKreditorka(kredRows, actRows, partnersRows){
-    // имя партнёра по id берём из вкладки "Активация" — в самой "Кредиторка" его нет
-    var ah = actRows[0];
-    var iPid2 = headerIndex(ah, "id партнера"), iPname = headerIndex(ah, "партнеры");
-    var nameCounts = {};
-    for (var a = 1; a < actRows.length; a++){
-      var arow = actRows[a];
-      if (!arow) continue;
-      var pid = (arow[iPid2] || "").trim(), pname = (arow[iPname] || "").trim();
-      if (!pid || !pname) continue;
-      if (!nameCounts[pid]) nameCounts[pid] = {};
-      nameCounts[pid][pname] = (nameCounts[pid][pname] || 0) + 1;
-    }
-    var partnerName = {};
-    Object.keys(nameCounts).forEach(function(pid){
-      var best = null, bestN = -1;
-      Object.keys(nameCounts[pid]).forEach(function(n){ if (nameCounts[pid][n] > bestN){ best = n; bestN = nameCounts[pid][n]; } });
-      partnerName[pid] = best;
-    });
-
-    // юр. лицо по названию партнёра — из вкладки "Партнеры" ("Наименование партнера" -> "Наименование контрагента").
-    // у части партнёров несколько юр.лиц (сеть точек под одним брендом) — перечисляем через "; ".
-    var legalByName = {};
-    if (partnersRows){
-      var ph = partnersRows[0];
-      var iPname2 = headerIndex(ph, "Наименование партнера"), iLegal = headerIndex(ph, "Наименование контрагента");
-      var legalSets = {};
-      for (var p = 1; p < partnersRows.length; p++){
-        var prow = partnersRows[p];
-        if (!prow) continue;
-        var nm = (prow[iPname2] || "").trim(), legal = (prow[iLegal] || "").trim();
-        if (!nm || !legal) continue;
-        if (!legalSets[nm]) legalSets[nm] = {};
-        legalSets[nm][legal] = true;
-      }
-      Object.keys(legalSets).forEach(function(nm){
-        legalByName[nm] = Object.keys(legalSets[nm]).sort().join("; ");
-      });
-    }
-
-    var kh = kredRows[0];
-    var iStage = headerIndex(kh, "стадия"), iDate = headerIndex(kh, "дата активации"),
-        iSum = headerIndex(kh, "себестоимость"), iPid = headerIndex(kh, "id партнера");
-
-    var unpaidDeals = [];
-    var totalUnpaid = 0;
-    var paidByMonth = {}; // "Погашен" — для графика темпа оплаты; "Себес | отдел активаций" сюда не включаем (это не долг партнёру)
-    for (var r = 1; r < kredRows.length; r++){
-      var row = kredRows[r];
-      if (!row) continue;
-      var stage = row[iStage];
-      var d = anyDateToIso(row[iDate]);
-      if (!d) continue;
-      var amount = ruNum(row[iSum]);
-      if (UNPAID_STAGES[stage]){
-        var pid = (row[iPid] || "").trim();
-        var pname = partnerName[pid] || ("Партнёр #" + pid);
-        unpaidDeals.push({ date: d, partnerId: pid, partnerName: pname, legalName: legalByName[pname] || "", amount: amount });
-        totalUnpaid += amount;
-      } else if (stage === "Погашен"){
-        var monthKey = d.slice(0, 7);
-        paidByMonth[monthKey] = (paidByMonth[monthKey] || 0) + amount;
-      }
-    }
-
-    return { asOf: new Date().toISOString().slice(0, 10), totalUnpaid: Math.round(totalUnpaid * 100) / 100, unpaidDeals: unpaidDeals, paidByMonth: paidByMonth };
-  }
+  function computeKreditorka(rows){return window.PartnerDebt.read(rows);}
 
   function computeWowsales(catalogRows, siteRows, mpRows, actRows, mktRows, options){
     var classify = window.SalesAnalytics.taxonomy(catalogRows, siteRows);
@@ -8386,7 +7939,7 @@ window.__salesActSetData = function(newData){
       safeFetch("adeskList1", ADESK_SOURCE_ID, "сборка ОПиУ_2", 1095006698),
       safeFetch("nikitaMarketing", NIKITA_ID, "Маркетинг"),
       safeFetch("nikitaActivation", NIKITA_ID, "Активация"),
-      safeFetch("nikitaKreditorka", NIKITA_ID, "Кредиторка"),
+      safeFetch("partnerStatements", ADESK_SOURCE_ID, "Сверки партнёров", 2026122901),
       safeFetch("nikitaPartners", NIKITA_ID, "Партнеры"),
       safeFetch("nikitaLeads", NIKITA_ID, "Лиды", 1782624462),
       safeFetch("adeskCatalog", ADESK_SOURCE_ID, "Выручка New", 357398149),
@@ -8511,16 +8064,13 @@ window.__salesActSetData = function(newData){
     }
 
       }),
-      readyGroup('kreditorka',['nikitaKreditorka', 'nikitaActivation', 'nikitaPartners'],function(){
-    // Кредиторка
-    if (fetches.nikitaKreditorka && fetches.nikitaActivation){
-      try {
-        kData = computeKreditorka(fetches.nikitaKreditorka, fetches.nikitaActivation, fetches.nikitaPartners);
-        window.__kreditorkaSetData(kData);
-        results.kreditorka = "Кредиторка: непогашено " + Math.round(kData.totalUnpaid).toLocaleString("ru-RU") + " ₽";
-      } catch (e) { errors.push(e.message); }
-    }
-
+      readyGroup('kreditorka',['partnerStatements'],function(){
+        try {
+          if(!fetches.partnerStatements)throw Error('Сверки недоступны');
+          kData=computeKreditorka(fetches.partnerStatements);
+          window.__kreditorkaSetData(kData);
+          results.kreditorka="По сверкам "+kData.totalUnpaid.toLocaleString("ru-RU")+" ₽";
+        }catch(e){errors.push(e.message);window.__kreditorkaSetData(null);}
       }),
       downloads.then(function(){
     if (fetches.metrika && fetches.metrika.months && Object.keys(fetches.metrika.months).length && window.__marketingSetMetrika) window.__marketingSetMetrika(fetches.metrika);
@@ -8577,7 +8127,7 @@ window.__salesActSetData = function(newData){
       if (cache.opiu && cache.opiu.every(function(m){return m.source_version===2;}) && cache.opiuTree && window.__opiuSetDaily) window.__opiuSetDaily(cache.ops || null, cache.opiuTree);
       if (cache.salesact) window.__salesActSetData(cache.salesact);
       if (cache.sales && cache.activations && cache.partners) window.__wowSalesSetData(cache.sales, cache.activations, cache.partners);
-      if (cache.kreditorka) window.__kreditorkaSetData(cache.kreditorka);
+      if (cache.kreditorka && cache.kreditorka.schema==="statements-v1") window.__kreditorkaSetData(cache.kreditorka,true);
       if (cache.marketing && window.__marketingSetData) window.__marketingSetData(cache.marketing);
       if (cache.metrika && window.__marketingSetMetrika) window.__marketingSetMetrika(cache.metrika);
       if (cache.content && window.__marketingSetContent) window.__marketingSetContent(cache.content);
